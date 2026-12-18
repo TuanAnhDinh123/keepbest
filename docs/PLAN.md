@@ -1,0 +1,124 @@
+# Keepbest – Kế hoạch dự án
+
+> Tài liệu này là "nguồn sự thật" của dự án. Mọi quyết định về tính năng, cơ chế và lộ trình đều ghi ở đây. Khi chốt điều gì mới, cập nhật file này.
+
+## 1. Tổng quan
+
+**Keepbest** là app dọn dẹp bộ nhớ điện thoại, tập trung vào ảnh và video:
+
+- Tìm ảnh **trùng** và **gần giống nhau** (chụp liên tiếp, ảnh tải lại từ Zalo/Messenger…), tự gợi ý **tấm đẹp nhất để giữ**, người dùng duyệt rồi xóa phần còn lại.
+- Tìm ảnh **mờ, rung, chụp nhầm**.
+- **Nén ảnh và video** để giảm dung lượng (hữu ích nhất cho người dùng iCloud).
+
+**Nguyên tắc cốt lõi**
+
+1. **Không bao giờ tự xóa.** Mọi thao tác xóa đều do người dùng duyệt và xác nhận.
+2. **Xử lý 100% trên máy.** Không upload ảnh lên server. Đây cũng là điểm mạnh để quảng bá.
+3. **An toàn trước, tiện sau.** Ảnh xóa đi vào thùng rác hệ thống (còn khôi phục được khoảng 30 ngày).
+
+## 2. Nền tảng và công nghệ
+
+- **Flutter** – một codebase cho cả Android và iOS.
+- **Ưu tiên Android trước**, sau đó chỉnh cho iOS.
+- Truy cập thư viện ảnh và xóa: package `photo_manager`.
+- Lưu cache kết quả (dấu vân tay ảnh, điểm độ nét): database cục bộ (`sqflite` hoặc `drift`).
+- Tính toán nặng chạy trong **isolate** để giao diện không bị giật.
+- Nén video: dùng bộ mã hóa có sẵn của hệ điều hành (Android: Media3 Transformer / MediaCodec; iOS: AVFoundation) qua plugin hoặc platform channel.
+
+## 3. Lộ trình
+
+### Bản 1 – Ảnh trùng và gần giống (Android)
+- [ ] Xin quyền truy cập ảnh, xử lý cả trường hợp người dùng chỉ cho phép một phần ảnh.
+- [ ] Quét thư viện ảnh, hiển thị tiến độ.
+- [ ] Tính dấu vân tay (dHash) cho mỗi ảnh, lưu cache.
+- [ ] So sánh, gom nhóm ảnh trùng hoặc gần giống.
+- [ ] Chấm điểm và chọn sẵn tấm giữ lại trong mỗi nhóm.
+- [ ] Màn hình duyệt nhóm: xem ảnh to, đổi tấm giữ, bỏ chọn ảnh.
+- [ ] Nút "Xóa X ảnh, tiết kiệm Y MB" → hộp thoại xác nhận của hệ thống.
+
+### Bản 2 – Ảnh mờ và màn hình tổng quan
+- [ ] Phát hiện ảnh mờ, rung (dùng lại phần đo độ nét).
+- [ ] Phát hiện ảnh chụp nhầm (quá tối, quá sáng).
+- [ ] Màn hình chính: "Bạn có thể giải phóng ~X GB", chia theo từng loại.
+
+### Bản 3 – Nén ảnh và video
+- [ ] Liệt kê video và ảnh nặng nhất.
+- [ ] Chọn mức nén, xem trước dung lượng sau nén.
+- [ ] Nén → lưu bản mới (giữ ngày chụp, vị trí) → xóa bản gốc sau khi người dùng xác nhận.
+
+### Bản 4 – iOS
+- [ ] Chạy và kiểm tra trên iPhone, chỉnh phần quyền truy cập, xóa và nén.
+- [ ] Hỗ trợ chế độ "Quyền truy cập giới hạn" của iOS.
+
+### Ý tưởng để sau
+- Dọn ảnh chụp màn hình cũ (OTP, mã QR, hóa đơn).
+- Dọn ảnh và video Zalo/Messenger (Android).
+- Dùng AI (embedding ảnh) để nhận ra "cùng cảnh, khác góc chụp".
+- Kiếm tiền: freemium – miễn phí cơ bản, trả phí để mở nén video, xóa hàng loạt không giới hạn…
+
+## 4. Cơ chế tìm ảnh trùng
+
+### 4.1. Dấu vân tay ảnh (dHash – difference hash)
+1. Lấy **thumbnail nhỏ** của ảnh từ hệ thống (không giải mã ảnh gốc, để chạy nhanh).
+2. Thu nhỏ còn **9×8 pixel**, chuyển sang **ảnh xám**.
+3. Mỗi hàng so từng pixel với pixel bên phải: sáng hơn → `1`, ngược lại → `0`.
+4. Thu được **64 bit** = dấu vân tay của ảnh.
+
+Ảnh bị nén lại, đổi kích thước hay chỉnh màu nhẹ vẫn cho dấu vân tay gần như giống hệt.
+
+### 4.2. So sánh
+- Khoảng cách **Hamming** = số bit khác nhau giữa hai dấu vân tay.
+- `0–5`: gần như chắc chắn trùng hoặc chụp liên tiếp. `≥ 20`: khác hẳn.
+- Ngưỡng mặc định ban đầu: **≤ 8** (sẽ chỉnh lại sau khi thử trên ảnh thật). Cho phép người dùng chọn mức "Chặt / Vừa / Lỏng".
+
+### 4.3. Tăng tốc và giảm nhầm
+- Sắp xếp ảnh theo **thời gian chụp**, chỉ so các ảnh nằm trong một cửa sổ thời gian (ví dụ 5 phút).
+- Riêng ảnh **trùng y hệt** (cùng dấu vân tay, cùng kích thước) thì so trên toàn thư viện, bất kể thời gian (bắt được ảnh tải đi tải lại nhiều lần).
+- Lưu cache theo `asset id + thời gian sửa đổi`, lần quét sau chỉ xử lý ảnh mới.
+
+### 4.4. Gom nhóm
+- Dùng **Union-Find**: A giống B, B giống C → A, B, C chung một nhóm.
+
+### 4.5. Chọn tấm giữ lại
+Chấm điểm mỗi ảnh trong nhóm, ưu tiên theo thứ tự:
+1. **Độ nét** – phương sai của bộ lọc Laplacian (ảnh nét có nhiều cạnh sắc → phương sai cao).
+2. **Độ phân giải** cao hơn.
+3. **Dung lượng file** lớn hơn (thường là bản gốc, chưa qua nén của Zalo/Messenger).
+4. Ảnh đã được người dùng đánh dấu **yêu thích** thì luôn giữ, không bao giờ chọn sẵn để xóa.
+
+### 4.6. Trường hợp dễ nhầm (phải để người dùng duyệt)
+- Hai ảnh chụp cùng chỗ nhưng khác người.
+- Ảnh tài liệu, hóa đơn cùng mẫu.
+- Ảnh nền đơn sắc, ảnh tối gần như đen.
+
+## 5. Cơ chế nén
+
+- **Ảnh:** giảm độ phân giải (ví dụ cạnh dài tối đa 4000 px), lưu lại bằng HEIC/JPEG chất lượng ~80–85, **giữ EXIF** (ngày chụp, vị trí). Thường giảm 50–80%.
+- **Video:** chuyển 4K → 1080p, mã hóa H.265 (HEVC) nếu máy hỗ trợ. Đây là phần tiết kiệm nhiều nhất.
+- Nén là **mất chi tiết vĩnh viễn** → luôn cảnh báo người dùng, khuyên giữ bản gốc cho ảnh quan trọng.
+- Không ghi đè được file gốc → quy trình: tạo bản nén mới, kiểm tra bản mới hợp lệ, rồi mới xóa bản gốc.
+- Ghi chú: Google Photos đã có chế độ "Tiết kiệm dung lượng" khi tải lên; iCloud thì luôn lưu bản gốc → tính năng nén có giá trị nhất với người dùng iCloud.
+
+## 6. Lưu ý theo nền tảng
+
+### Android
+- Quyền: Android 13+ dùng `READ_MEDIA_IMAGES` và `READ_MEDIA_VIDEO`; Android 12 trở xuống dùng `READ_EXTERNAL_STORAGE`. Android 14+ có thể chỉ được cấp quyền một phần ảnh.
+- Xóa: Android 11+ bắt buộc hiện hộp thoại xác nhận của hệ thống. Gom nhiều ảnh vào **một lần xác nhận**.
+
+### iOS
+- Truy cập qua PhotoKit, có chế độ "Quyền truy cập giới hạn".
+- Xóa ảnh luôn có hộp thoại xác nhận của hệ thống; ảnh vào album "Đã xóa gần đây".
+- Nén: không sửa được ảnh gốc theo cách giảm dung lượng → phải tạo ảnh mới rồi xóa ảnh cũ.
+
+## 7. Các quyết định đã chốt
+- Tên app: **Keepbest**. Tên project Flutter: `keepbest`.
+- Công nghệ: Flutter.
+- Thứ tự: Android trước, iOS sau.
+- Gộp tìm ảnh trùng, ảnh mờ và nén vào chung một app.
+- Không có backend, xử lý hoàn toàn trên máy.
+
+## 8. Câu hỏi còn mở
+- Ngưỡng Hamming và cửa sổ thời gian tối ưu (cần thử trên ảnh thật).
+- Dùng `sqflite` hay `drift` cho cache.
+- Chọn plugin nén video cụ thể.
+- Mô hình thu phí (khi nào và giới hạn gì ở bản miễn phí).
