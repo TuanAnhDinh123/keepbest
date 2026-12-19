@@ -125,4 +125,4 @@ Chấm điểm mỗi ảnh trong nhóm, ưu tiên theo thứ tự:
 
 ## Nhận diện thương hiệu
 
-- **Icon app (chốt 19/12/2026, phương án A "Giữ tấm đẹp nhất"):** chồng ảnh giống nhau, tấm trước có dấu tích màu cam = "giữ tấm này, dọn phần còn lại". Nền xanh ngọc chuyển xanh đậm (`#2DD4BF` → `#0E7490`). File gốc ở `assets/icon/`, đã gắn vào Android (icon thích ứng cho Android 8+ và icon thường cho máy cũ). iOS làm sau ở Bản 4.
+- **Icon app (19/12/2026, đang chờ người dùng chốt; tạm dùng phương án D "Vòng dung lượng"):** vòng đo dung lượng đang trống dần ra, ngôi sao lấp lánh ở giữa = bộ nhớ được giải phóng. Ý tưởng chung là tối ưu bộ nhớ, không chỉ riêng ảnh. Nền xanh lục đậm chuyển xanh đêm (`#0F766E` → `#0B1E3F`), vòng xanh ngọc chuyển xanh chanh. File gốc ở `assets/icon/`, đã gắn vào Android (icon thích ứng cho Android 8+ và icon thường cho máy cũ). iOS làm sau ở Bản 4.
