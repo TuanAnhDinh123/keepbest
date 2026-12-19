@@ -122,3 +122,7 @@ Chấm điểm mỗi ảnh trong nhóm, ưu tiên theo thứ tự:
 - Dùng `sqflite` hay `drift` cho cache.
 - Chọn plugin nén video cụ thể.
 - Mô hình thu phí (khi nào và giới hạn gì ở bản miễn phí).
+
+## Nhận diện thương hiệu
+
+- **Icon app (chốt 19/12/2026, phương án A "Giữ tấm đẹp nhất"):** chồng ảnh giống nhau, tấm trước có dấu tích màu cam = "giữ tấm này, dọn phần còn lại". Nền xanh ngọc chuyển xanh đậm (`#2DD4BF` → `#0E7490`). File gốc ở `assets/icon/`, đã gắn vào Android (icon thích ứng cho Android 8+ và icon thường cho máy cũ). iOS làm sau ở Bản 4.
