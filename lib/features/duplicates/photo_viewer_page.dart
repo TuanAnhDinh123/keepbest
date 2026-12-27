@@ -51,7 +51,6 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
       listenable: widget.controller,
       builder: (context, _) {
         final photo = widget.photos[_index];
-        // Đổi tấm giữ tạo ra nhóm mới, nên luôn tìm lại nhóm hiện tại.
         final group = widget.controller.groupOf(photo.id);
         return Scaffold(
           backgroundColor: Colors.black,
@@ -103,9 +102,10 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
 
   Widget _buildActions(DuplicateGroup group, PhotoInfo photo) {
     final controller = widget.controller;
-    final isKeeper = photo.id == group.keeper.id;
     final isSelected = controller.isSelected(group, photo);
-    final busy = controller.deleting;
+    final toggle = controller.working
+        ? null
+        : () => controller.toggle(group, photo);
     return ColoredBox(
       color: Colors.black,
       child: SafeArea(
@@ -115,26 +115,22 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
             children: [
               Expanded(
                 child: FilledButton.icon(
-                  onPressed: isKeeper || busy
-                      ? null
-                      : () => controller.setKeeper(group, photo),
+                  onPressed: isSelected ? toggle : null,
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.keep,
                     foregroundColor: Colors.white,
-                    // Tấm đang giữ vẫn hiện màu xanh dù nút không bấm được.
-                    disabledBackgroundColor: isKeeper ? AppColors.keep : null,
-                    disabledForegroundColor: isKeeper ? Colors.white : null,
+                    // Ảnh đang giữ vẫn hiện màu xanh dù nút không bấm được.
+                    disabledBackgroundColor: isSelected ? null : AppColors.keep,
+                    disabledForegroundColor: isSelected ? null : Colors.white,
                   ),
-                  icon: Icon(isKeeper ? Icons.check : Icons.bookmark_outline),
-                  label: Text(isKeeper ? Strings.keeping : Strings.keepThis),
+                  icon: Icon(isSelected ? Icons.bookmark_outline : Icons.check),
+                  label: Text(isSelected ? Strings.keepThis : Strings.keeping),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: isKeeper || busy
-                      ? null
-                      : () => controller.toggle(group, photo),
+                  onPressed: toggle,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: isSelected
                         ? AppColors.delete

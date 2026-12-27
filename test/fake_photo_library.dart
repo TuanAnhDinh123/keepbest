@@ -1,9 +1,11 @@
 import 'dart:typed_data';
 
 import 'package:keepbest/core/hashing/dhash.dart';
+import 'package:keepbest/core/grouping/resolved_group.dart';
 import 'package:keepbest/core/photo_info.dart';
 import 'package:keepbest/data/analysis_cache.dart';
 import 'package:keepbest/data/photo_library.dart';
+import 'package:keepbest/data/resolved_store.dart';
 
 /// Thư viện ảnh giả để test mà không cần điện thoại.
 class FakePhotoLibrary implements PhotoLibrary {
@@ -22,10 +24,13 @@ class FakePhotoLibrary implements PhotoLibrary {
   List<PhotoInfo> photos;
   final Set<String> unreadableIds;
   final bool hasTrash;
-  final bool userConfirms;
+  bool userConfirms;
 
   /// Ảnh không chuyển được vào thùng rác dù người dùng đồng ý.
   final Set<String> untrashableIds;
+
+  /// Hệ thống báo lỗi khi chuyển vào thùng rác.
+  bool trashFails = false;
 
   /// Số ảnh được yêu cầu ở mỗi lần đọc một trang danh sách.
   final List<int> pageSizes = [];
@@ -82,8 +87,11 @@ class FakePhotoLibrary implements PhotoLibrary {
   @override
   Future<Set<String>> moveToTrash(List<String> ids) async {
     trashRequests.add(ids);
+    if (trashFails) throw StateError('Lỗi thùng rác');
     if (!userConfirms) return {};
-    return ids.where((id) => !untrashableIds.contains(id)).toSet();
+    final moved = ids.where((id) => !untrashableIds.contains(id)).toSet();
+    photos = photos.where((photo) => !moved.contains(photo.id)).toList();
+    return moved;
   }
 }
 
@@ -106,4 +114,47 @@ class FakeAnalysisCache implements AnalysisCache {
   @override
   Future<void> removeMissing(Set<String> libraryIds) async =>
       records.removeWhere((key, _) => !libraryIds.contains(key.$1));
+}
+
+/// Danh sách nhóm đã xử lý trong bộ nhớ.
+class FakeResolvedStore implements ResolvedStore {
+  List<ResolvedGroup> groups = [];
+
+  /// Giả lập máy hết bộ nhớ.
+  bool broken = false;
+  int _nextId = 1;
+
+  @override
+  Future<List<ResolvedGroup>> load() async {
+    if (broken) throw StateError('hỏng');
+    return [...groups];
+  }
+
+  @override
+  Future<void> add(List<GroupResolution> resolutions) async {
+    if (broken) throw StateError('hỏng');
+    for (final resolution in resolutions) {
+      final ids = {...resolution.keptIds, ...resolution.deletedIds};
+      final overlapping = groups
+          .where((group) => group.keptIds.any(ids.contains))
+          .toList();
+      final merged = mergeResolution(overlapping, resolution);
+      groups = [
+        ResolvedGroup(
+          id: _nextId++,
+          resolvedAt: DateTime(2026),
+          keptIds: merged.keptIds,
+          deletedCount: merged.deletedCount,
+        ),
+        for (final group in groups)
+          if (!overlapping.contains(group)) group,
+      ];
+    }
+  }
+
+  @override
+  Future<void> remove(int groupId) async {
+    if (broken) throw StateError('hỏng');
+    groups = groups.where((group) => group.id != groupId).toList();
+  }
 }

@@ -44,37 +44,45 @@ void main() {
           photo('c'),
         ],
       ]);
-    expect(selection.groups.single.keeper.id, 'b');
+    expect(selection.groups.single.suggested.id, 'b');
     expect(selectedIds(selection), ['c']);
   });
 
-  test('chạm để bỏ chọn và chọn lại, tấm giữ thì không chọn được', () {
-    final keeper = photo('keeper', width: 200);
-    final other = photo('other');
+  test('chạm để đổi giữ/xóa: giữ nhiều tấm hoặc xóa hết đều được', () {
+    final a = photo('a', width: 200);
+    final b = photo('b');
+    final c = photo('c');
     final selection = DuplicateSelection()
       ..setGroups([
-        [keeper, other],
+        [a, b, c],
       ]);
     final group = selection.groups.single;
 
-    selection.toggle(group, keeper);
-    expect(selectedIds(selection), ['other']);
-    selection.toggle(group, other);
+    selection.toggle(group, b);
+    expect(selectedIds(selection), ['c']);
+    selection.toggle(group, c);
     expect(selectedIds(selection), isEmpty);
-    selection.toggle(group, other);
-    expect(selectedIds(selection), ['other']);
+    selection.toggle(group, a);
+    expect(selectedIds(selection), ['a']);
+    selection
+      ..toggle(group, b)
+      ..toggle(group, c);
+    expect(selectedIds(selection), ['a', 'b', 'c']);
+    expect(selection.isAllSelected(group), isTrue);
   });
 
-  test('đổi tấm giữ thì tấm giữ cũ được chọn để xóa', () {
-    final a = photo('a', width: 200);
-    final b = photo('b');
+  test('chọn xóa hết gồm cả ảnh yêu thích, bỏ chọn lại được', () {
+    final favorite = photo('fav', isFavorite: true);
     final selection = DuplicateSelection()
       ..setGroups([
-        [a, b],
+        [favorite, photo('b')],
       ]);
-    selection.setKeeper(selection.groups.single, b);
-    expect(selection.groups.single.keeper.id, 'b');
-    expect(selectedIds(selection), ['a']);
+    final group = selection.groups.single;
+    expect(selectedIds(selection), ['b']);
+    selection.selectAll(group);
+    expect(selectedIds(selection), ['fav', 'b']);
+    selection.toggle(group, favorite);
+    expect(selectedIds(selection), ['b']);
   });
 
   test('gom nhóm lại vẫn nhớ lựa chọn của người dùng', () {
@@ -86,14 +94,28 @@ void main() {
       ..setGroups([
         [a, b, c],
       ]);
-    selection.setKeeper(selection.groups.single, b);
     selection.toggle(selection.groups.single, c);
+    expect(selectedIds(selection), ['b']);
 
     selection.setGroups([
       [a, b, c, d],
     ]);
-    expect(selection.groups.single.keeper.id, 'b');
-    expect(selectedIds(selection), ['a', 'd']);
+    expect(selectedIds(selection), ['b', 'd']);
+  });
+
+  test('ảnh lạ nhập vào nhóm đã chọn xóa hết thì không bị xóa theo', () {
+    final a = photo('a', width: 300);
+    final b = photo('b');
+    final selection = DuplicateSelection()
+      ..setGroups([
+        [a, b],
+      ]);
+    selection.selectAll(selection.groups.single);
+
+    selection.setGroups([
+      [a, b, photo('c')],
+    ]);
+    expect(selectedIds(selection), ['a', 'b']);
   });
 
   group('bỏ ảnh đã xóa', () {
@@ -142,27 +164,21 @@ void main() {
       selection.removeDeleted({'b'});
 
       expect([for (final p in selection.groups[0].photos) p.id], ['a', 'c']);
-      expect(selection.groups[0].keeper.id, 'a');
+      expect(selection.groups[0].suggested.id, 'a');
       expect(selectedIds(selection), ['c', 'y']);
     });
   });
 
-  test('hai nhóm nhập lại: không tấm nào từng chọn giữ bị chọn để xóa', () {
-    final a = photo('a');
-    final b = photo('b', width: 200);
-    final c = photo('c');
-    final d = photo('d', width: 300);
+  test('nhóm chỉ gồm ảnh đã quyết định giữ thì không hiện lại', () {
     final selection = DuplicateSelection()
-      ..setGroups([
-        [a, b],
-        [c, d],
-      ]);
-    selection.setKeeper(selection.groups[0], a);
-    selection.setKeeper(selection.groups[1], c);
-
-    selection.setGroups([
-      [a, b, c, d],
-    ]);
-    expect(selectedIds(selection), ['b', 'd']);
+      ..setGroups(
+        [
+          [photo('a'), photo('b')],
+          [photo('c'), photo('d')],
+        ],
+        decidedIds: {'a', 'b', 'c'},
+      );
+    expect(selection.groups, hasLength(1));
+    expect([for (final p in selection.groups.single.photos) p.id], ['c', 'd']);
   });
 }

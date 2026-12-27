@@ -29,15 +29,16 @@
 
 ### Bản 1 – Ảnh trùng và gần giống (Android)
 
-> **Bản thử nghiệm (12/2026):** đã viết code, `flutter analyze` sạch, `flutter test` qua 58/58, build được APK debug. **Chưa thử trên điện thoại.** Chỉ tick một mục khi đã làm đủ và chạy được trên máy thật.
+> **Bản thử nghiệm (12/2026):** đã viết code, `flutter analyze` sạch, `flutter test` qua 75/75. Đã build được APK debug trước khi thêm mục “Đã xử lý”, chưa build lại sau đó. **Chưa thử trên điện thoại.** Chỉ tick một mục khi đã làm đủ và chạy được trên máy thật.
 
 - [ ] Xin quyền truy cập ảnh, xử lý cả trường hợp người dùng chỉ cho phép một phần ảnh. *(đã viết code, chờ thử)*
 - [ ] Quét thư viện ảnh, hiển thị tiến độ. *(đã viết code: luôn quét hết thư viện, đọc danh sách theo trang, có tiến độ "đã xử lý / tổng số" và nút dừng; chờ thử)*
 - [ ] Tính dấu vân tay (dHash) cho mỗi ảnh, lưu cache. *(đã viết dHash và cache, lưu kèm độ nét, độ sáng, dung lượng; chờ thử)*
 - [ ] So sánh, gom nhóm ảnh trùng hoặc gần giống. *(đã viết code, có thanh trượt ngưỡng 0–20, chờ thử)*
 - [ ] Chấm điểm và chọn sẵn tấm giữ lại trong mỗi nhóm. *(đã viết theo yêu thích → độ phân giải → dung lượng, có test cho 0/1/nhiều ảnh yêu thích; độ nét đã tính và lưu nhưng chưa dùng để chọn)*
-- [ ] Màn hình duyệt nhóm: xem ảnh to, đổi tấm giữ, bỏ chọn ảnh. *(đã viết: chạm ảnh để xem toàn màn hình, phóng to, vuốt so sánh trong nhóm, chọn giữ/xóa ngay khi xem; chọn xóa bằng ô tích ở góc ảnh; chờ thử)*
-- [ ] Nút "Xóa X ảnh, tiết kiệm Y MB" → hộp thoại xác nhận của hệ thống. *(đã viết code, chuyển vào thùng rác; có thêm nút xóa riêng cho từng nhóm; chờ thử)*
+- [ ] Màn hình duyệt nhóm: xem ảnh to, tự chọn số ảnh giữ. *(đã viết: chạm ảnh để đổi giữ/xóa, giữ bao nhiêu tấm tùy ý hoặc xóa hết; nút “Giữ tất cả” và “Chọn xóa hết”; chạm kính lúp để xem toàn màn hình, phóng to, vuốt so sánh; chờ thử)*
+- [ ] Nút "Xóa X ảnh, tiết kiệm Y MB" → hộp thoại xác nhận của hệ thống. *(đã viết code, chuyển vào thùng rác; có thêm nút xóa riêng cho từng nhóm; xóa hết cả nhóm thì có cảnh báo riêng trước; chờ thử)*
+- [ ] Mục “Đã xử lý”: nhớ nhóm đã duyệt xong, không hiện lại ở lần quét sau. *(đã viết code, có màn hình xem và nút đưa lại; chờ thử)*
 
 ### Bản 2 – Ảnh mờ và màn hình tổng quan
 - [ ] Phát hiện ảnh mờ, rung (dùng lại phần đo độ nét).
@@ -129,7 +130,13 @@ Chấm điểm mỗi ảnh trong nhóm, ưu tiên theo thứ tự:
   - Chỉ xóa mục cũ khi app có quyền xem toàn bộ ảnh, đã đọc đủ danh sách và danh sách không rỗng (`photo_manager` có thể trả về rỗng khi bộ nhớ tạm thời không đọc được).
   - Tắt sao lưu Android (`allowBackup="false"`) để dữ liệu này không lên Google Drive.
 - Thumbnail để phân tích: 256 px (trước là 64 px), vì 64 px quá nhỏ để đo độ nét.
-- Sau khi xóa (theo nhóm hoặc xóa tất cả): **không quét hay gom nhóm lại**, chỉ bỏ những ảnh đã thực sự bị xóa; nhóm đã xóa hết ảnh được chọn thì bỏ khỏi danh sách. Kéo thanh ngưỡng sau đó sẽ gom lại từ đầu trên các ảnh còn lại.
+- Sau khi xóa (theo nhóm hoặc xóa tất cả): **không quét hay gom nhóm lại**, chỉ bỏ những ảnh đã thực sự bị xóa; nhóm đã xóa hết ảnh được chọn thì chuyển vào “Đã xử lý”. Kéo thanh ngưỡng sau đó sẽ gom lại trên các ảnh còn lại, trừ nhóm đã xử lý.
+- Số ảnh giữ (12/2026): người dùng giữ bao nhiêu tấm tùy ý, kể cả **xóa hết cả nhóm**. App vẫn đề xuất một tấm và không chọn sẵn ảnh yêu thích; “Chọn xóa hết” là lựa chọn chủ động nên gồm cả ảnh yêu thích, và cảnh báo ghi rõ số ảnh yêu thích.
+- Nhóm đã xử lý (12/2026):
+  - Vào mục này khi mọi ảnh đã chọn trong nhóm được xóa thành công, hoặc khi bấm “Giữ tất cả”. Hủy, lỗi hay xóa một phần thì chưa tính. Khi xóa nhiều nhóm cùng lúc thì xét riêng từng nhóm.
+  - Lưu ở `resolved_groups.db`, tách khỏi cache `photo_analysis.db`. Đây là quyết định của người dùng, **không được xóa khi tăng `analysisVersion` hay dọn cache**.
+  - Nhận diện theo id các ảnh được giữ: nhóm mà **mọi ảnh** đều đã được quyết định giữ thì ẩn, ở mọi ngưỡng. Có ít nhất một ảnh chưa quyết định thì hiện lại, ghi nhãn “Mới” và “Đã chọn giữ”; ảnh đã chọn giữ không bị chọn sẵn để xóa.
+  - Xử lý lại thì gộp với bản ghi cũ có chung ảnh, mỗi ảnh chỉ nằm trong một nhóm đã xử lý.
 - Ảnh yêu thích: đọc từ `MediaStore.IS_FAVORITE`, chỉ có từ **Android 11** trở lên (Android 10 trở xuống luôn coi là "không yêu thích"). Chỉ thấy ảnh mà ứng dụng thư viện đã ghi trạng thái yêu thích vào MediaStore – cần thử với Google Photos / thư viện của hãng.
 - Xem ảnh to: tải bản giải mã từ ảnh gốc, cạnh dài tối đa 4096 px (không phải thumbnail nhỏ), để không tốn bộ nhớ với ảnh 48–200 MP.
 

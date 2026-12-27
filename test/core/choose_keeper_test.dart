@@ -26,7 +26,7 @@ void expectSuggestion(
   required List<String> selected,
 }) {
   final selection = DuplicateSelection()..setGroups([photos]);
-  expect(selection.groups.single.keeper.id, keeper);
+  expect(selection.groups.single.suggested.id, keeper);
   expect([for (final p in selection.selectedPhotos) p.id], selected);
 }
 

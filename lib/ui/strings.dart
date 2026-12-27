@@ -36,11 +36,22 @@ abstract final class Strings {
   static const noGroups =
       'Không có ảnh nào giống nhau ở ngưỡng này. Thử kéo thanh trượt sang “Lỏng”.';
   static const hint =
-      'Chạm vào ảnh để xem lớn. Chạm ô tròn ở góc để chọn xóa. '
-      'Bấm “Giữ” để đổi tấm giữ lại.';
+      'Chạm vào ảnh để đổi giữa giữ và xóa. Chạm kính lúp ở góc để xem lớn.';
+  static const noGroupsLeft =
+      'Không còn nhóm nào cần duyệt ở ngưỡng này. '
+      'Các nhóm đã xong nằm trong mục “Đã xử lý”.';
   static String groupTitle(int number, int photos) =>
       'Nhóm $number · $photos ảnh';
   static const keep = 'Giữ';
+  static const delete = 'Xóa';
+  static const suggested = 'Đề xuất';
+  static const newPhoto = 'Mới';
+  static const keptBefore = 'Đã chọn giữ';
+  static const viewLarge = 'Xem lớn';
+  static const keepAll = 'Giữ tất cả';
+  static const selectAll = 'Chọn xóa hết';
+  static const nothingKept = 'Không giữ lại tấm nào trong nhóm này';
+  static const hasNewPhotos = 'Có ảnh mới giống các ảnh bạn đã chọn giữ';
   static String deleteGroupButton(int count) => 'Xóa $count ảnh';
 
   static String viewerPosition(int index, int total) => '$index/$total';
@@ -49,6 +60,43 @@ abstract final class Strings {
   static const keepThis = 'Giữ ảnh này';
   static const markDelete = 'Chọn xóa';
   static const markedDelete = 'Sẽ xóa';
+
+  static const deleteAllTitle = 'Không giữ lại tấm nào?';
+  static String deleteAllWarning(int groups, int photos, int favorites) => [
+    groups == 1
+        ? 'Cả $photos ảnh trong nhóm sẽ bị xóa, không còn tấm nào được giữ.'
+        : '${number(groups)} nhóm (${number(photos)} ảnh) sẽ bị xóa hết, '
+              'không còn tấm nào được giữ trong các nhóm đó.',
+    if (favorites > 0) 'Trong đó có ${number(favorites)} ảnh yêu thích.',
+  ].join('\n\n');
+  static const cancel = 'Hủy';
+  static const deleteAllConfirm = 'Vẫn xóa hết';
+
+  static const keptAll = 'Đã giữ tất cả và chuyển nhóm vào mục “Đã xử lý”.';
+  static const resolvedSaveFailed =
+      'Không lưu được vào mục “Đã xử lý”, nhóm có thể hiện lại ở lần quét sau.';
+  static const keepAllFailed = 'Không lưu được, nhóm vẫn ở danh sách duyệt.';
+  static const resolvedTitle = 'Đã xử lý';
+  static const resolvedEmpty =
+      'Chưa có nhóm nào. Nhóm sẽ vào đây sau khi bạn xóa xong các ảnh đã chọn '
+      'hoặc bấm “Giữ tất cả”.';
+  static const resolvedLoadFailed =
+      'Không đọc được danh sách “Đã xử lý”, nhóm cũ có thể hiện lại.';
+  static String resolvedSummary(int kept, int deleted) => kept == 0
+      ? 'Đã xóa hết ${number(deleted)} ảnh'
+      : [
+          'Giữ ${number(kept)} ảnh',
+          if (deleted > 0) 'đã xóa ${number(deleted)} ảnh',
+        ].join(' · ');
+  static const restore = 'Đưa lại vào danh sách duyệt';
+  static const restored =
+      'Đã đưa ra khỏi mục “Đã xử lý”. Nhóm sẽ hiện trong danh sách duyệt khi '
+      'quét thấy từ 2 ảnh giống nhau.';
+  static const restoreFailed = 'Chưa đưa lại được. Bạn thử lại nhé.';
+  static String date(DateTime value) =>
+      '${value.day.toString().padLeft(2, '0')}/'
+      '${value.month.toString().padLeft(2, '0')}/${value.year}';
+
   static const imageLoadFailed = 'Không tải được ảnh';
 
   static String deleteButton(int count, int bytes) =>

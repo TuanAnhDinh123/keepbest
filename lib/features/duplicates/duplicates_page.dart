@@ -2,18 +2,26 @@ import 'package:keepbest/core/grouping/duplicate_selection.dart';
 import 'package:keepbest/core/photo_info.dart';
 import 'package:keepbest/data/analysis_cache.dart';
 import 'package:keepbest/data/photo_library.dart';
+import 'package:keepbest/data/resolved_store.dart';
 import 'package:keepbest/features/duplicates/duplicates_controller.dart';
 import 'package:keepbest/features/duplicates/photo_tile.dart';
 import 'package:keepbest/features/duplicates/photo_viewer_page.dart';
+import 'package:keepbest/features/duplicates/resolved_page.dart';
 import 'package:keepbest/ui/app_colors.dart';
 import 'package:keepbest/ui/strings.dart';
 import 'package:material_ui/material_ui.dart';
 
 class DuplicatesPage extends StatefulWidget {
-  const DuplicatesPage({super.key, required this.library, required this.cache});
+  const DuplicatesPage({
+    super.key,
+    required this.library,
+    required this.cache,
+    required this.resolvedStore,
+  });
 
   final PhotoLibrary library;
   final AnalysisCache cache;
+  final ResolvedStore resolvedStore;
 
   @override
   State<DuplicatesPage> createState() => _DuplicatesPageState();
@@ -22,7 +30,11 @@ class DuplicatesPage extends StatefulWidget {
 class _DuplicatesPageState extends State<DuplicatesPage> {
   static const _maxThreshold = 20;
 
-  late final _controller = DuplicatesController(widget.library, widget.cache);
+  late final _controller = DuplicatesController(
+    widget.library,
+    widget.cache,
+    widget.resolvedStore,
+  );
 
   /// Giá trị tạm khi đang kéo thanh trượt, thả tay mới gom nhóm lại.
   double? _draggedThreshold;
@@ -51,8 +63,70 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
     );
   }
 
-  Future<void> _delete(Future<DeleteOutcome> deletion) async {
-    final outcome = await deletion;
+  void _openResolved() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) =>
+            ResolvedPage(controller: _controller, library: widget.library),
+      ),
+    );
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _keepAll(DuplicateGroup group) async {
+    final saved = await _controller.keepAll(group);
+    if (mounted) _showMessage(saved ? Strings.keptAll : Strings.keepAllFailed);
+  }
+
+  /// Cảnh báo nếu trong [groups] có nhóm không còn tấm nào được giữ. Hộp thoại
+  /// xác nhận của hệ thống vẫn hiện sau bước này.
+  Future<bool> _confirmNothingKept(List<DuplicateGroup> groups) async {
+    final emptied = groups.where(_controller.isAllSelected).toList();
+    if (emptied.isEmpty) return true;
+    final photos = [for (final group in emptied) ...group.photos];
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: const Icon(Icons.warning_amber, color: AppColors.delete),
+        title: const Text(Strings.deleteAllTitle),
+        content: Text(
+          Strings.deleteAllWarning(
+            emptied.length,
+            photos.length,
+            photos.where((photo) => photo.isFavorite).length,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text(Strings.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.delete),
+            child: const Text(Strings.deleteAllConfirm),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
+  }
+
+  /// Xóa các ảnh đang chọn trong [group], hoặc trong mọi nhóm nếu để `null`.
+  Future<void> _delete([DuplicateGroup? group]) async {
+    final confirmed = await _confirmNothingKept(
+      group == null ? _controller.groups : [group],
+    );
+    if (!mounted) return;
+    if (!confirmed) return _showMessage(Strings.deleteCancelled);
+    final outcome = await (group == null
+        ? _controller.deleteSelected()
+        : _controller.deleteGroup(group));
     if (!mounted) return;
     final message = switch (outcome.result) {
       DeleteResult.done => Strings.deleted(
@@ -67,9 +141,11 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
       DeleteResult.unsupported => Strings.deleteUnsupported,
       DeleteResult.failed => Strings.deleteFailed,
     };
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    _showMessage(
+      outcome.resolvedSaved
+          ? message
+          : '$message\n${Strings.resolvedSaveFailed}',
+    );
   }
 
   @override
@@ -84,9 +160,14 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
             actions: [
               if (done)
                 TextButton(
-                  onPressed: _controller.deleting ? null : _controller.scan,
+                  onPressed: _controller.working ? null : _controller.scan,
                   child: const Text(Strings.rescan),
                 ),
+              IconButton(
+                onPressed: _openResolved,
+                tooltip: Strings.resolvedTitle,
+                icon: const Icon(Icons.task_alt),
+              ),
             ],
           ),
           body: switch (_controller.phase) {
@@ -180,6 +261,7 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
               Strings.summary(groups.length, _controller.scannedCount),
               if (_controller.unreadableCount > 0)
                 Strings.unreadable(_controller.unreadableCount),
+              if (_controller.resolvedLoadFailed) Strings.resolvedLoadFailed,
               if (groups.isNotEmpty) Strings.hint,
             ].join('\n'),
             textAlign: TextAlign.center,
@@ -188,10 +270,15 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
         ),
         Expanded(
           child: groups.isEmpty
-              ? const Center(
+              ? Center(
                   child: Padding(
-                    padding: EdgeInsets.all(32),
-                    child: Text(Strings.noGroups, textAlign: TextAlign.center),
+                    padding: const EdgeInsets.all(32),
+                    child: Text(
+                      _controller.resolvedGroups.isEmpty
+                          ? Strings.noGroups
+                          : Strings.noGroupsLeft,
+                      textAlign: TextAlign.center,
+                    ),
                   ),
                 )
               : ListView.builder(
@@ -220,7 +307,7 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
         children: [
           const Expanded(child: Text(Strings.limitedAccess)),
           TextButton(
-            onPressed: _controller.deleting ? null : _chooseMorePhotos,
+            onPressed: _controller.working ? null : _chooseMorePhotos,
             child: const Text(Strings.chooseMore),
           ),
         ],
@@ -244,7 +331,7 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
                   max: _maxThreshold.toDouble(),
                   divisions: _maxThreshold,
                   label: '${value.round()}',
-                  onChanged: _controller.deleting
+                  onChanged: _controller.working
                       ? null
                       : (value) => setState(() => _draggedThreshold = value),
                   onChangeEnd: (value) {
@@ -282,13 +369,38 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
               TextButton.icon(
                 onPressed: selected.isEmpty || _controller.busy
                     ? null
-                    : () => _delete(_controller.deleteGroup(group)),
+                    : () => _delete(group),
                 style: TextButton.styleFrom(foregroundColor: AppColors.delete),
                 icon: const Icon(Icons.delete_outline),
                 label: Text(Strings.deleteGroupButton(selected.length)),
               ),
             ],
           ),
+          Wrap(
+            spacing: 8,
+            children: [
+              OutlinedButton(
+                onPressed: _controller.busy ? null : () => _keepAll(group),
+                child: const Text(Strings.keepAll),
+              ),
+              OutlinedButton(
+                onPressed: _controller.busy
+                    ? null
+                    : () => _controller.selectAll(group),
+                child: const Text(Strings.selectAll),
+              ),
+            ],
+          ),
+          if (group.photos.any(_controller.wasKept))
+            const Text(Strings.hasNewPhotos),
+          if (_controller.isAllSelected(group))
+            const Text(
+              Strings.nothingKept,
+              style: TextStyle(
+                color: AppColors.delete,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           const SizedBox(height: 4),
           GridView.count(
             crossAxisCount: 3,
@@ -303,11 +415,12 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
                   key: ValueKey(photo.id),
                   library: widget.library,
                   photo: photo,
-                  isKeeper: photo.id == group.keeper.id,
                   isSelected: _controller.isSelected(group, photo),
+                  isSuggested: photo.id == group.suggested.id,
+                  isNew: _controller.isNew(group, photo),
+                  wasKept: _controller.wasKept(photo),
                   onOpen: () => _openViewer(group, index),
                   onToggle: () => _controller.toggle(group, photo),
-                  onKeep: () => _controller.setKeeper(group, photo),
                 ),
             ],
           ),
@@ -322,9 +435,7 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: FilledButton.icon(
-          onPressed: selected.isEmpty || _controller.busy
-              ? null
-              : () => _delete(_controller.deleteSelected()),
+          onPressed: selected.isEmpty || _controller.busy ? null : _delete,
           icon: const Icon(Icons.delete_outline),
           label: Text(
             selected.isEmpty
