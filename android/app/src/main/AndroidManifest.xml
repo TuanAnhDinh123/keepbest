@@ -9,7 +9,7 @@
         android:maxSdkVersion="32"/>
 
     <application
-        android:label="keepbest"
+        android:label="Keepbest"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

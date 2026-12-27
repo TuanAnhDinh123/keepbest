@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0F766E"/><stop offset="1" stop-color="#0B1E3F"/></linearGradient>
+ <linearGradient id="ar" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5EEAD4"/><stop offset="1" stop-color="#A3E635"/></linearGradient>
+ <filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/></filter>
+</defs>
+<g transform="translate(512 512) scale(1.05) translate(-512 -512)"><g id="fg">
+ <circle cx="512" cy="512" r="240" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="72"/>
+ <circle cx="512" cy="512" r="240" fill="none" stroke="url(#ar)" stroke-width="72" stroke-linecap="round" stroke-dasharray="1050 1508" transform="rotate(-90 512 512)" filter="url(#sh)"/>
+ <path d="M512 382 l22 56 56 22 -56 22 -22 56 -22 -56 -56 -22 56 -22 z" fill="#fff" filter="url(#sh)" transform="translate(512 512) scale(1.7) translate(-512 -460)"/>
+ <path d="M650 640 l11 28 28 11 -28 11 -11 28 -11 -28 -28 -11 28 -11 z" fill="#fff" opacity=".85"/>
+</g>
+</g></svg>
