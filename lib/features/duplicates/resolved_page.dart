@@ -2,10 +2,12 @@ import 'package:keepbest/core/grouping/resolved_group.dart';
 import 'package:keepbest/data/photo_library.dart';
 import 'package:keepbest/features/duplicates/duplicates_controller.dart';
 import 'package:keepbest/features/duplicates/photo_thumbnail.dart';
+import 'package:keepbest/features/junk/kept_singles_page.dart';
 import 'package:keepbest/ui/strings.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Danh sách các nhóm đã xử lý, có thể đưa lại vào danh sách duyệt.
+/// Danh sách các nhóm đã xử lý và lối vào các ảnh lẻ đã giữ, có thể đưa lại vào
+/// danh sách duyệt.
 class ResolvedPage extends StatefulWidget {
   const ResolvedPage({
     super.key,
@@ -37,6 +39,17 @@ class _ResolvedPageState extends State<ResolvedPage> {
       );
   }
 
+  void _openKeptSingles() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => KeptSinglesPage(
+          controller: widget.controller,
+          library: widget.library,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -49,7 +62,21 @@ class _ResolvedPageState extends State<ResolvedPage> {
           }
           return ListenableBuilder(
             listenable: widget.controller,
-            builder: (context, _) => _buildList(),
+            builder: (context, _) => Column(
+              children: [
+                if (widget.controller.keptSingles.isNotEmpty)
+                  ListTile(
+                    leading: const Icon(Icons.photo_outlined),
+                    title: const Text(Strings.keptSinglesTitle),
+                    subtitle: Text(
+                      Strings.photoCount(widget.controller.keptSingles.length),
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: _openKeptSingles,
+                  ),
+                Expanded(child: _buildList()),
+              ],
+            ),
           );
         },
       ),

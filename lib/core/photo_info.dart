@@ -1,4 +1,10 @@
-/// Thông tin một tấm ảnh, đủ để gom nhóm và chọn tấm giữ lại.
+import 'package:keepbest/core/analysis/photo_analysis.dart';
+
+/// Tổng dung lượng, tính bằng byte.
+int totalBytes(Iterable<PhotoInfo> photos) =>
+    photos.fold(0, (total, photo) => total + photo.fileSize);
+
+/// Thông tin một tấm ảnh, đủ để gom nhóm, chọn tấm giữ lại và phân loại.
 class PhotoInfo {
   const PhotoInfo({
     required this.id,
@@ -8,7 +14,9 @@ class PhotoInfo {
     this.modifiedAt = 0,
     this.fileSize = 0,
     this.isFavorite = false,
+    this.isScreenshot = false,
     this.hash,
+    this.analysis,
   });
 
   final String id;
@@ -23,12 +31,21 @@ class PhotoInfo {
   final int fileSize;
   final bool isFavorite;
 
+  /// Ảnh chụp màn hình, theo thông tin hoặc thư mục của hệ thống.
+  final bool isScreenshot;
+
   /// Dấu vân tay dHash 64 bit, `null` nếu chưa tính hoặc không đọc được ảnh.
   final int? hash;
 
+  /// Các chỉ số tính từ pixel, `null` nếu chưa tính hoặc không đọc được ảnh.
+  final PhotoAnalysis? analysis;
+
   int get resolution => width * height;
 
-  PhotoInfo withScanResult({required int? hash, required int fileSize}) {
+  PhotoInfo withScanResult({
+    required PhotoAnalysis? analysis,
+    required int fileSize,
+  }) {
     return PhotoInfo(
       id: id,
       takenAt: takenAt,
@@ -37,7 +54,9 @@ class PhotoInfo {
       modifiedAt: modifiedAt,
       fileSize: fileSize,
       isFavorite: isFavorite,
-      hash: hash,
+      isScreenshot: isScreenshot,
+      hash: analysis?.hash,
+      analysis: analysis,
     );
   }
 }

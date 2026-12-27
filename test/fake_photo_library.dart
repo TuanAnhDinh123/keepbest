@@ -16,7 +16,11 @@ class FakePhotoLibrary implements PhotoLibrary {
     this.hasTrash = true,
     this.userConfirms = true,
     this.untrashableIds = const {},
+    this.pixels = const {},
   });
+
+  /// Pixel theo id ảnh. Ảnh không có ở đây là một ảnh nhỏ đen hoàn toàn.
+  final Map<String, RgbaImage> pixels;
 
   PhotoAccess access;
 
@@ -72,7 +76,7 @@ class FakePhotoLibrary implements PhotoLibrary {
   Future<RgbaImage?> loadSmallPixels(String id) async {
     analyzedIds.add(id);
     if (unreadableIds.contains(id)) throw StateError('Ảnh hỏng');
-    return RgbaImage(Uint8List(9 * 8 * 4), 9, 8);
+    return pixels[id] ?? RgbaImage(Uint8List(9 * 8 * 4), 9, 8);
   }
 
   @override
@@ -123,6 +127,7 @@ class FakeResolvedStore implements ResolvedStore {
   /// Giả lập máy hết bộ nhớ.
   bool broken = false;
   int _nextId = 1;
+  Set<String> keptSingles = {};
 
   @override
   Future<List<ResolvedGroup>> load() async {
@@ -139,6 +144,7 @@ class FakeResolvedStore implements ResolvedStore {
           .where((group) => group.keptIds.any(ids.contains))
           .toList();
       final merged = mergeResolution(overlapping, resolution);
+      keptSingles = keptSingles.difference({...merged.keptIds, ...ids});
       groups = [
         ResolvedGroup(
           id: _nextId++,
@@ -150,6 +156,24 @@ class FakeResolvedStore implements ResolvedStore {
           if (!overlapping.contains(group)) group,
       ];
     }
+  }
+
+  @override
+  Future<Set<String>> loadKeptSingles() async {
+    if (broken) throw StateError('hỏng');
+    return {...keptSingles};
+  }
+
+  @override
+  Future<void> keepSingles(Set<String> photoIds) async {
+    if (broken) throw StateError('hỏng');
+    keptSingles = {...photoIds, ...keptSingles};
+  }
+
+  @override
+  Future<void> removeKeptSingles(Set<String> photoIds) async {
+    if (broken) throw StateError('hỏng');
+    keptSingles = keptSingles.difference(photoIds);
   }
 
   @override

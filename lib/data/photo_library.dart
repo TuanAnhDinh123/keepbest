@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:keepbest/core/hashing/dhash.dart';
+import 'package:keepbest/core/junk/junk_photos.dart';
 import 'package:keepbest/core/photo_info.dart';
 import 'package:photo_manager/photo_manager.dart';
 
@@ -49,6 +50,10 @@ class DevicePhotoLibrary implements PhotoLibrary {
   static const _analysisThumbnailSize = ThumbnailSize.square(256);
   static const _displayThumbnailSize = ThumbnailSize.square(300);
   static const _android11 = 30;
+
+  /// Cờ ảnh chụp màn hình của iOS (PHAssetMediaSubtype.photoScreenshot).
+  /// Android luôn báo 0, nên ở đó dựa vào thư mục.
+  static const _iosScreenshotFlag = 1 << 2;
 
   /// Cạnh dài tối đa của ảnh khi xem toàn màn hình. Đủ nét để phóng to xem
   /// chi tiết mà không giải mã nguyên ảnh 48–200 MP làm tốn bộ nhớ.
@@ -112,6 +117,9 @@ class DevicePhotoLibrary implements PhotoLibrary {
           height: asset.height,
           modifiedAt: asset.modifiedDateSecond ?? 0,
           isFavorite: asset.isFavorite,
+          isScreenshot:
+              asset.subtype & _iosScreenshotFlag != 0 ||
+              isScreenshotFolder(asset.relativePath),
         ),
     ];
   }

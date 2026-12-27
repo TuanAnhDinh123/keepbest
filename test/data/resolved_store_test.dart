@@ -76,6 +76,58 @@ void main() {
     expect(other.keptIds, {'z'});
   });
 
+  test('ảnh lẻ đã giữ: còn khi mở lại app, bỏ được từng ảnh', () async {
+    await store.keepSingles({'a', 'b'});
+    await store.keepSingles({'c'});
+    await store.close();
+    store = openStore();
+    expect(await store.loadKeptSingles(), {'a', 'b', 'c'});
+    expect((await store.loadKeptSingles()).first, 'c');
+    expect(await store.load(), isEmpty);
+
+    await store.removeKeptSingles({'a', 'c'});
+    expect(await store.loadKeptSingles(), {'b'});
+  });
+
+  test('ảnh lẻ vào nhóm đã xử lý thì chỉ còn nằm ở nhóm', () async {
+    await store.keepSingles({'a', 'b', 'c'});
+    await store.add([
+      const GroupResolution(keptIds: {'a'}, deletedIds: {'b'}),
+    ]);
+    expect(await store.loadKeptSingles(), {'c'});
+  });
+
+  test('nâng cấp từ bản app cũ: các nhóm đã xử lý còn nguyên', () async {
+    final old = await databaseFactoryFfi.openDatabase(
+      '${directory.path}/resolved.db',
+      options: OpenDatabaseOptions(
+        version: 1,
+        onCreate: (db, _) async {
+          await db.execute(
+            'CREATE TABLE resolved_groups (id INTEGER PRIMARY KEY '
+            'AUTOINCREMENT, resolved_at INTEGER NOT NULL, '
+            'deleted_count INTEGER NOT NULL)',
+          );
+          await db.execute(
+            'CREATE TABLE kept_photos (photo_id TEXT PRIMARY KEY, '
+            'group_id INTEGER NOT NULL)',
+          );
+        },
+      ),
+    );
+    await old.insert('resolved_groups', {
+      'id': 1,
+      'resolved_at': 0,
+      'deleted_count': 2,
+    });
+    await old.insert('kept_photos', {'photo_id': 'a', 'group_id': 1});
+    await old.close();
+
+    expect((await store.load()).single.keptIds, {'a'});
+    await store.keepSingles({'b'});
+    expect(await store.loadKeptSingles(), {'b'});
+  });
+
   test('bỏ một nhóm thì các nhóm khác còn nguyên', () async {
     await store.add([
       const GroupResolution(keptIds: {'a'}),

@@ -29,7 +29,7 @@
 
 ### Bản 1 – Ảnh trùng và gần giống (Android)
 
-> **Bản thử nghiệm (12/2026):** đã viết code, `flutter analyze` sạch, `flutter test` qua 75/75. Đã build được APK debug trước khi thêm mục “Đã xử lý”, chưa build lại sau đó. **Chưa thử trên điện thoại.** Chỉ tick một mục khi đã làm đủ và chạy được trên máy thật.
+> **Bản thử nghiệm (12/2026):** đã viết code, `flutter analyze` sạch, `flutter test` qua 100/100 (gồm cả mục “Dọn ảnh linh tinh” của Bản 2). Đã build được APK debug trước khi thêm mục “Đã xử lý”, chưa build lại sau đó. **Chưa thử trên điện thoại.** Chỉ tick một mục khi đã làm đủ và chạy được trên máy thật.
 
 - [ ] Xin quyền truy cập ảnh, xử lý cả trường hợp người dùng chỉ cho phép một phần ảnh. *(đã viết code, chờ thử)*
 - [ ] Quét thư viện ảnh, hiển thị tiến độ. *(đã viết code: luôn quét hết thư viện, đọc danh sách theo trang, có tiến độ "đã xử lý / tổng số" và nút dừng; chờ thử)*
@@ -41,8 +41,9 @@
 - [ ] Mục “Đã xử lý”: nhớ nhóm đã duyệt xong, không hiện lại ở lần quét sau. *(đã viết code, có màn hình xem và nút đưa lại; chờ thử)*
 
 ### Bản 2 – Ảnh mờ và màn hình tổng quan
-- [ ] Phát hiện ảnh mờ, rung (dùng lại phần đo độ nét).
-- [ ] Phát hiện ảnh chụp nhầm (quá tối, quá sáng).
+- [ ] Mục “Dọn ảnh linh tinh”: chụp màn hình, quá tối, mờ; có “Giữ lại” và chỗ bỏ quyết định. *(đã viết code và test, chờ thử trên máy thật)*
+- [ ] Phát hiện ảnh mờ, rung. *(đã viết, đo theo vùng nét nhất; rung theo một hướng có thể bị bỏ sót; chờ chỉnh ngưỡng trên ảnh thật)*
+- [ ] Phát hiện ảnh chụp nhầm (quá tối, quá sáng). *(đã viết phần quá tối; chưa làm quá sáng)*
 - [ ] Màn hình chính: "Bạn có thể giải phóng ~X GB", chia theo từng loại.
 
 ### Bản 3 – Nén ảnh và video
@@ -55,7 +56,7 @@
 - [ ] Hỗ trợ chế độ "Quyền truy cập giới hạn" của iOS.
 
 ### Ý tưởng để sau
-- Dọn ảnh chụp màn hình cũ (OTP, mã QR, hóa đơn).
+- Lọc riêng ảnh chụp màn hình cũ (OTP, mã QR, hóa đơn).
 - Dọn ảnh và video Zalo/Messenger (Android).
 - Dùng AI (embedding ảnh) để nhận ra "cùng cảnh, khác góc chụp".
 - Kiếm tiền: freemium – miễn phí cơ bản, trả phí để mở nén video, xóa hàng loạt không giới hạn…
@@ -137,6 +138,14 @@ Chấm điểm mỗi ảnh trong nhóm, ưu tiên theo thứ tự:
   - Lưu ở `resolved_groups.db`, tách khỏi cache `photo_analysis.db`. Đây là quyết định của người dùng, **không được xóa khi tăng `analysisVersion` hay dọn cache**.
   - Nhận diện theo id các ảnh được giữ: nhóm mà **mọi ảnh** đều đã được quyết định giữ thì ẩn, ở mọi ngưỡng. Có ít nhất một ảnh chưa quyết định thì hiện lại, ghi nhãn “Mới” và “Đã chọn giữ”; ảnh đã chọn giữ không bị chọn sẵn để xóa.
   - Xử lý lại thì gộp với bản ghi cũ có chung ảnh, mỗi ảnh chỉ nằm trong một nhóm đã xử lý.
+- Dọn ảnh linh tinh (12/2026):
+  - Ba mục, mỗi ảnh chỉ nằm một mục theo thứ tự ưu tiên: chụp màn hình → quá tối → mờ. Không chọn sẵn ảnh nào. Không có mục ảnh tải về từ Zalo/Messenger.
+  - Không hiện ảnh yêu thích, ảnh đã quyết định giữ (theo nhóm hoặc từng ảnh), ảnh trong nhóm trùng chưa duyệt (theo ngưỡng giống nhau đang chọn) và ảnh không đọc được.
+  - Ngưỡng nằm ở đầu `lib/core/junk/junk_photos.dart`, thiên về bỏ sót. Sửa ngưỡng **không cần** tăng `analysisVersion`. Giá trị ban đầu được ước lượng từ ảnh mẫu, chưa chỉnh trên ảnh thật.
+  - Chụp màn hình: theo thư mục `Screenshots` (Android) hoặc cờ của hệ thống (iOS), không đoán theo nội dung.
+  - Mờ: lấy độ nét của vùng 32 px nét nhất, đo ở cỡ cạnh ngắn 256 px; bỏ qua ảnh trơn và ảnh gốc nhỏ. Thumbnail có cạnh ngắn dưới 256 px thì không đo, cần kiểm tra lại khi làm iOS.
+  - Quá tối: độ sáng trung bình thấp **và** vùng sáng nhất cũng tối.
+  - Ảnh lẻ đã giữ lưu ở bảng `kept_singles` trong `resolved_groups.db`, xem và bỏ ở mục “Đã xử lý” → “Ảnh lẻ đã giữ”. Ảnh này vào nhóm trùng thì không bị chọn sẵn để xóa; khi nhóm đó xử lý xong thì quyết định chuyển sang nhóm.
 - Ảnh yêu thích: đọc từ `MediaStore.IS_FAVORITE`, chỉ có từ **Android 11** trở lên (Android 10 trở xuống luôn coi là "không yêu thích"). Chỉ thấy ảnh mà ứng dụng thư viện đã ghi trạng thái yêu thích vào MediaStore – cần thử với Google Photos / thư viện của hãng.
 - Xem ảnh to: tải bản giải mã từ ảnh gốc, cạnh dài tối đa 4096 px (không phải thumbnail nhỏ), để không tốn bộ nhớ với ảnh 48–200 MP.
 

@@ -1,7 +1,7 @@
 import 'package:keepbest/core/grouping/resolved_group.dart';
 import 'package:sqflite/sqflite.dart';
 
-/// Nơi lưu bền các nhóm người dùng đã xử lý.
+/// Nơi lưu bền các nhóm người dùng đã xử lý và các ảnh lẻ đã chọn giữ.
 ///
 /// Đây là quyết định của người dùng, không tính lại được, nên nằm ở file riêng
 /// với cache phân tích ảnh: xóa cache không làm mất dữ liệu này.
@@ -14,6 +14,13 @@ abstract interface class ResolvedStore {
   Future<void> add(List<GroupResolution> resolutions);
 
   Future<void> remove(int groupId);
+
+  /// Id các ảnh lẻ đã chọn giữ (ở phần dọn ảnh linh tinh), mới nhất trước.
+  Future<Set<String>> loadKeptSingles();
+
+  Future<void> keepSingles(Set<String> photoIds);
+
+  Future<void> removeKeptSingles(Set<String> photoIds);
 }
 
 class SqliteResolvedStore implements ResolvedStore {
@@ -21,6 +28,7 @@ class SqliteResolvedStore implements ResolvedStore {
 
   static const _groups = 'resolved_groups';
   static const _photos = 'kept_photos';
+  static const _singles = 'kept_singles';
 
   /// Để `null` thì dùng SQLite của điện thoại; test truyền bản chạy trên PC.
   final DatabaseFactory? factory;
@@ -33,7 +41,7 @@ class SqliteResolvedStore implements ResolvedStore {
       return await (_database ??= (factory ?? databaseFactory).openDatabase(
         path,
         options: OpenDatabaseOptions(
-          version: 1,
+          version: 2,
           onCreate: (db, _) async {
             await db.execute('''
               CREATE TABLE $_groups (
@@ -51,7 +59,10 @@ class SqliteResolvedStore implements ResolvedStore {
             await db.execute(
               'CREATE INDEX kept_photos_group ON $_photos (group_id)',
             );
+            await _createSingles(db);
           },
+          // Chỉ thêm bảng mới, các nhóm đã xử lý phải còn nguyên.
+          onUpgrade: (db, _, _) => _createSingles(db),
         ),
       ));
     } catch (_) {
@@ -59,6 +70,10 @@ class SqliteResolvedStore implements ResolvedStore {
       rethrow;
     }
   }
+
+  static Future<void> _createSingles(Database db) => db.execute(
+    'CREATE TABLE $_singles (photo_id TEXT PRIMARY KEY, kept_at INTEGER NOT NULL)',
+  );
 
   @override
   Future<List<ResolvedGroup>> load() async =>
@@ -119,6 +134,10 @@ class SqliteResolvedStore implements ResolvedStore {
           batch.insert(_photos, {'photo_id': photoId, 'group_id': id});
           byPhoto[photoId] = group;
         }
+        // Mỗi quyết định chỉ nằm một chỗ, để bỏ ở đó là bỏ hẳn.
+        for (final photoId in {...merged.keptIds, ...resolution.deletedIds}) {
+          batch.delete(_singles, where: 'photo_id = ?', whereArgs: [photoId]);
+        }
         await batch.commit(noResult: true);
       }
     });
@@ -127,6 +146,37 @@ class SqliteResolvedStore implements ResolvedStore {
   @override
   Future<void> remove(int groupId) async =>
       (await _open()).transaction((txn) => _delete(txn, groupId));
+
+  @override
+  Future<Set<String>> loadKeptSingles() async => {
+    for (final row in await (await _open()).query(
+      _singles,
+      orderBy: 'kept_at DESC, rowid DESC',
+    ))
+      row['photo_id'] as String,
+  };
+
+  @override
+  Future<void> keepSingles(Set<String> photoIds) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final batch = (await _open()).batch();
+    for (final id in photoIds) {
+      batch.insert(_singles, {
+        'photo_id': id,
+        'kept_at': now,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    }
+    await batch.commit(noResult: true);
+  }
+
+  @override
+  Future<void> removeKeptSingles(Set<String> photoIds) async {
+    final batch = (await _open()).batch();
+    for (final id in photoIds) {
+      batch.delete(_singles, where: 'photo_id = ?', whereArgs: [id]);
+    }
+    await batch.commit(noResult: true);
+  }
 
   static Future<void> _delete(Transaction txn, int groupId) async {
     await txn.delete(_photos, where: 'group_id = ?', whereArgs: [groupId]);

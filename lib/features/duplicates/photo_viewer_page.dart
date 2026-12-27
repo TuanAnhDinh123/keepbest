@@ -8,12 +8,12 @@ import 'package:keepbest/ui/app_colors.dart';
 import 'package:keepbest/ui/strings.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Xem các ảnh trong một nhóm toàn màn hình.
+/// Xem các ảnh trong một nhóm hoặc một mục toàn màn hình.
 ///
-/// - Vuốt ngang để so sánh các ảnh trong nhóm.
+/// - Vuốt ngang để so sánh các ảnh.
 /// - Chụm hai ngón hoặc chạm hai lần để phóng to; khi đang phóng to thì kéo để
 ///   xem chi tiết, không chuyển ảnh.
-/// - Chọn giữ hoặc xóa ở đây được đồng bộ ngay với danh sách nhóm.
+/// - Chọn giữ hoặc xóa ở đây được đồng bộ ngay với danh sách.
 class PhotoViewerPage extends StatefulWidget {
   const PhotoViewerPage({
     super.key,
@@ -21,14 +21,18 @@ class PhotoViewerPage extends StatefulWidget {
     required this.library,
     required this.photos,
     required this.initialIndex,
+    required this.buildActions,
   });
 
   final DuplicatesController controller;
   final PhotoLibrary library;
 
-  /// Các ảnh trong nhóm, theo thứ tự như trong danh sách.
+  /// Các ảnh để vuốt qua lại, theo thứ tự như trong danh sách.
   final List<PhotoInfo> photos;
   final int initialIndex;
+
+  /// Các nút ở cuối màn hình cho ảnh đang xem, `null` nếu không có nút nào.
+  final Widget? Function(PhotoInfo photo) buildActions;
 
   @override
   State<PhotoViewerPage> createState() => _PhotoViewerPageState();
@@ -51,7 +55,7 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
       listenable: widget.controller,
       builder: (context, _) {
         final photo = widget.photos[_index];
-        final group = widget.controller.groupOf(photo.id);
+        final actions = widget.buildActions(photo);
         return Scaffold(
           backgroundColor: Colors.black,
           appBar: AppBar(
@@ -92,67 +96,75 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
               },
             ),
           ),
-          bottomNavigationBar: group == null
+          bottomNavigationBar: actions == null
               ? null
-              : _buildActions(group, photo),
+              : ColoredBox(
+                  color: Colors.black,
+                  child: SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: actions,
+                    ),
+                  ),
+                ),
         );
       },
     );
   }
+}
 
-  Widget _buildActions(DuplicateGroup group, PhotoInfo photo) {
-    final controller = widget.controller;
+/// Nút giữ và nút chọn xóa cho một ảnh trong nhóm trùng.
+class GroupPhotoActions extends StatelessWidget {
+  const GroupPhotoActions({
+    super.key,
+    required this.controller,
+    required this.group,
+    required this.photo,
+  });
+
+  final DuplicatesController controller;
+  final DuplicateGroup group;
+  final PhotoInfo photo;
+
+  @override
+  Widget build(BuildContext context) {
     final isSelected = controller.isSelected(group, photo);
     final toggle = controller.working
         ? null
         : () => controller.toggle(group, photo);
-    return ColoredBox(
-      color: Colors.black,
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: isSelected ? toggle : null,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.keep,
-                    foregroundColor: Colors.white,
-                    // Ảnh đang giữ vẫn hiện màu xanh dù nút không bấm được.
-                    disabledBackgroundColor: isSelected ? null : AppColors.keep,
-                    disabledForegroundColor: isSelected ? null : Colors.white,
-                  ),
-                  icon: Icon(isSelected ? Icons.bookmark_outline : Icons.check),
-                  label: Text(isSelected ? Strings.keepThis : Strings.keeping),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: toggle,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: isSelected
-                        ? AppColors.delete
-                        : Colors.white,
-                    side: BorderSide(
-                      color: isSelected ? AppColors.delete : Colors.white54,
-                    ),
-                  ),
-                  icon: Icon(
-                    isSelected
-                        ? Icons.check_circle
-                        : Icons.radio_button_unchecked,
-                  ),
-                  label: Text(
-                    isSelected ? Strings.markedDelete : Strings.markDelete,
-                  ),
-                ),
-              ),
-            ],
+    return Row(
+      children: [
+        Expanded(
+          child: FilledButton.icon(
+            onPressed: isSelected ? toggle : null,
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.keep,
+              foregroundColor: Colors.white,
+              // Ảnh đang giữ vẫn hiện màu xanh dù nút không bấm được.
+              disabledBackgroundColor: isSelected ? null : AppColors.keep,
+              disabledForegroundColor: isSelected ? null : Colors.white,
+            ),
+            icon: Icon(isSelected ? Icons.bookmark_outline : Icons.check),
+            label: Text(isSelected ? Strings.keepThis : Strings.keeping),
           ),
         ),
-      ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: toggle,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: isSelected ? AppColors.delete : Colors.white,
+              side: BorderSide(
+                color: isSelected ? AppColors.delete : Colors.white54,
+              ),
+            ),
+            icon: Icon(
+              isSelected ? Icons.check_circle : Icons.radio_button_unchecked,
+            ),
+            label: Text(isSelected ? Strings.markedDelete : Strings.markDelete),
+          ),
+        ),
+      ],
     );
   }
 }

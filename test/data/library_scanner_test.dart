@@ -87,6 +87,9 @@ void main() {
         hash: -1 << 63,
         sharpness: 12.5,
         brightness: 100,
+        regionSharpness: 7.5,
+        contrast: 30,
+        highlight: 200,
       ),
       fileSize: 5000000000,
     );
@@ -97,7 +100,40 @@ void main() {
     expect(found.analysis.hash, -1 << 63);
     expect(found.analysis.sharpness, 12.5);
     expect(found.analysis.brightness, 100);
+    expect(found.analysis.regionSharpness, 7.5);
+    expect(found.analysis.contrast, 30);
+    expect(found.analysis.highlight, 200);
     expect(found.fileSize, 5000000000);
+  });
+
+  test('cache của bản app cũ: nâng cấp được rồi phân tích lại', () async {
+    await cache.close();
+    final old = await databaseFactoryFfi.openDatabase(
+      '${directory.path}/cache.db',
+      options: OpenDatabaseOptions(
+        version: 1,
+        onCreate: (db, _) => db.execute(
+          'CREATE TABLE photo_analysis (id TEXT PRIMARY KEY, '
+          'modified_at INTEGER NOT NULL, version INTEGER NOT NULL, '
+          'hash INTEGER NOT NULL, sharpness REAL NOT NULL, '
+          'brightness REAL NOT NULL, file_size INTEGER NOT NULL)',
+        ),
+      ),
+    );
+    await old.insert('photo_analysis', {
+      'id': '0',
+      'modified_at': 1,
+      'version': 1,
+      'hash': 0,
+      'sharpness': 0,
+      'brightness': 0,
+      'file_size': 1,
+    });
+    await old.close();
+    cache = openCache();
+
+    expect(await scan(), ['0', '1', '2']);
+    expect(await scan(), isEmpty);
   });
 
   test('ảnh mới: lần sau chỉ phân tích ảnh vừa thêm', () async {

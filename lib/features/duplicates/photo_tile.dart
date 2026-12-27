@@ -67,7 +67,7 @@ class PhotoTile extends StatelessWidget {
                 shadows: [Shadow(blurRadius: 4)],
               ),
             ),
-          Positioned(top: 0, right: 0, child: _buildOpenButton()),
+          Positioned(top: 0, right: 0, child: ViewLargeButton(onOpen: onOpen)),
           Positioned(
             left: 6,
             right: 6,
@@ -91,8 +91,16 @@ class PhotoTile extends StatelessWidget {
       ),
     );
   }
+}
 
-  Widget _buildOpenButton() {
+/// Kính lúp ở góc ô ảnh, chạm để xem lớn.
+class ViewLargeButton extends StatelessWidget {
+  const ViewLargeButton({super.key, required this.onOpen});
+
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onOpen,

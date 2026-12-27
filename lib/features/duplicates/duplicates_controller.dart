@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:keepbest/core/grouping/duplicate_selection.dart';
 import 'package:keepbest/core/grouping/group_photos.dart';
 import 'package:keepbest/core/grouping/resolved_group.dart';
+import 'package:keepbest/core/junk/junk_photos.dart';
 import 'package:keepbest/core/photo_info.dart';
 import 'package:keepbest/data/analysis_cache.dart';
 import 'package:keepbest/data/library_scanner.dart';
@@ -31,11 +32,10 @@ class DeleteOutcome {
   /// `false` nếu ảnh đã xóa nhưng không lưu được nhóm vào mục đã xử lý.
   final bool resolvedSaved;
 
-  int get deletedBytes =>
-      deleted.fold(0, (total, photo) => total + photo.fileSize);
+  int get deletedBytes => totalBytes(deleted);
 }
 
-/// Điều khiển việc quét, gom nhóm, chọn và xóa ảnh trùng.
+/// Điều khiển việc quét, gom nhóm, chọn và xóa ảnh trùng cùng ảnh linh tinh.
 class DuplicatesController extends ChangeNotifier {
   DuplicatesController(this.library, AnalysisCache cache, this.resolvedStore)
     : _scanner = LibraryScanner(library, cache);
@@ -58,6 +58,12 @@ class DuplicatesController extends ChangeNotifier {
   DuplicateSelection _selection = DuplicateSelection();
   List<ResolvedGroup> _resolved = const [];
   bool _resolvedLoadFailed = false;
+  Set<String> _keptSingles = const {};
+  Map<JunkCategory, List<PhotoInfo>> _junk = findJunk(const []);
+
+  /// Id các ảnh linh tinh đang được chọn. Luôn bắt đầu rỗng, app không bao giờ
+  /// tự thêm vào đây.
+  final Set<String> _junkSelected = {};
 
   ScanPhase get phase => _phase;
   bool get limitedAccess => _limitedAccess;
@@ -101,6 +107,17 @@ class DuplicatesController extends ChangeNotifier {
   /// Không đọc được danh sách đã xử lý, nên nhóm cũ có thể hiện lại.
   bool get resolvedLoadFailed => _resolvedLoadFailed;
 
+  /// Các ảnh lẻ đã chọn giữ, mới nhất trước.
+  Set<String> get keptSingles => _keptSingles;
+
+  /// Các ảnh linh tinh trong một mục, mới nhất trước.
+  List<PhotoInfo> junkIn(JunkCategory category) => _junk[category]!;
+
+  bool isJunkSelected(PhotoInfo photo) => _junkSelected.contains(photo.id);
+
+  List<PhotoInfo> junkSelectedIn(JunkCategory category) =>
+      junkIn(category).where(isJunkSelected).toList();
+
   /// Nhóm hiện tại chứa ảnh này, `null` nếu nhóm đã được xử lý xong.
   DuplicateGroup? groupOf(String photoId) {
     for (final group in groups) {
@@ -118,6 +135,8 @@ class DuplicatesController extends ChangeNotifier {
     _totalCount = 0;
     _photos = const [];
     _selection = DuplicateSelection();
+    _junkSelected.clear();
+    _refreshJunk();
     _notify();
 
     try {
@@ -196,7 +215,10 @@ class DuplicatesController extends ChangeNotifier {
           deletedIds: group.deletedIds,
         ),
       ]);
-      if (saved) _selection.removeGroup(group);
+      if (saved) {
+        _selection.removeGroup(group);
+        _refreshJunk();
+      }
       return saved;
     } finally {
       _working = false;
@@ -204,15 +226,71 @@ class DuplicatesController extends ChangeNotifier {
     }
   }
 
-  /// Đọc lại danh sách nhóm đã xử lý từ máy.
+  void toggleJunk(PhotoInfo photo) {
+    if (_working) return;
+    if (!_junkSelected.remove(photo.id)) _junkSelected.add(photo.id);
+    _notify();
+  }
+
+  /// Chọn hoặc bỏ chọn mọi ảnh trong một mục.
+  void setAllJunkSelected(JunkCategory category, {required bool selected}) {
+    if (_working) return;
+    final ids = [for (final photo in junkIn(category)) photo.id];
+    selected ? _junkSelected.addAll(ids) : _junkSelected.removeAll(ids);
+    _notify();
+  }
+
+  /// Giữ lại các ảnh đang chọn trong một mục, lần quét sau không hiện nữa. Trả
+  /// về `false` nếu không lưu được, khi đó lựa chọn vẫn giữ nguyên.
+  Future<bool> keepSelectedJunk(JunkCategory category) async {
+    final ids = {for (final photo in junkSelectedIn(category)) photo.id};
+    if (ids.isEmpty || busy) return false;
+    _working = true;
+    _notify();
+    try {
+      await resolvedStore.keepSingles(ids);
+      _keptSingles = {...ids, ..._keptSingles};
+      _refreshJunk();
+      return true;
+    } catch (error, stack) {
+      debugPrint('Không lưu được ảnh đã giữ: $error\n$stack');
+      return false;
+    } finally {
+      _working = false;
+      _notify();
+    }
+  }
+
+  /// Bỏ quyết định giữ của các ảnh lẻ. Trả về `false` nếu lỗi.
+  Future<bool> forgetKeptSingles(Set<String> ids) async {
+    if (ids.isEmpty || busy || _phase == ScanPhase.scanning) return false;
+    _working = true;
+    _notify();
+    try {
+      await resolvedStore.removeKeptSingles(ids);
+      _keptSingles = _keptSingles.difference(ids);
+      if (_phase == ScanPhase.done) await _regroup();
+      return true;
+    } catch (error, stack) {
+      debugPrint('Không bỏ được quyết định giữ: $error\n$stack');
+      return false;
+    } finally {
+      _working = false;
+      _notify();
+    }
+  }
+
+  /// Đọc lại danh sách nhóm đã xử lý và ảnh lẻ đã giữ từ máy.
   Future<void> loadResolved() async {
     try {
       _resolved = await resolvedStore.load();
+      _keptSingles = await resolvedStore.loadKeptSingles();
       _resolvedLoadFailed = false;
     } catch (error, stack) {
       debugPrint('Không đọc được nhóm đã xử lý: $error\n$stack');
       _resolvedLoadFailed = true;
     }
+    _refreshJunk();
     _notify();
   }
 
@@ -257,6 +335,10 @@ class DuplicatesController extends ChangeNotifier {
   Future<DeleteOutcome> deleteGroup(DuplicateGroup group) =>
       _delete(selectedIn(group));
 
+  /// Chỉ xóa các ảnh đang chọn trong một mục ảnh linh tinh.
+  Future<DeleteOutcome> deleteSelectedJunk(JunkCategory category) =>
+      _delete(junkSelectedIn(category));
+
   /// Không quét hay gom nhóm lại: chỉ bỏ những ảnh đã thực sự bị xóa, để vị trí
   /// cuộn và lựa chọn ở các nhóm khác giữ nguyên.
   Future<DeleteOutcome> _delete(List<PhotoInfo> photos) async {
@@ -283,6 +365,7 @@ class DuplicatesController extends ChangeNotifier {
       final resolvedSaved = await _saveResolved(
         _selection.removeDeleted(deletedIds),
       );
+      _refreshJunk();
       final failedCount = photos.length - deleted.length;
       return DeleteOutcome(
         failedCount == 0 ? DeleteResult.done : DeleteResult.partial,
@@ -308,10 +391,8 @@ class DuplicatesController extends ChangeNotifier {
     try {
       final groups = await _groupInIsolate(_photos, _threshold);
       if (run == _regroupRun) {
-        _selection.setGroups(
-          groups,
-          decidedIds: {for (final group in _resolved) ...group.keptIds},
-        );
+        _selection.setGroups(groups, decidedIds: _decidedIds);
+        _refreshJunk();
       }
     } finally {
       if (run == _regroupRun) {
@@ -319,6 +400,29 @@ class DuplicatesController extends ChangeNotifier {
         _notify();
       }
     }
+  }
+
+  /// Mọi ảnh người dùng đã quyết định giữ, theo nhóm hoặc từng ảnh.
+  Set<String> get _decidedIds => {
+    for (final group in _resolved) ...group.keptIds,
+    ..._keptSingles,
+  };
+
+  /// Chia lại các mục ảnh linh tinh. Phải gọi mỗi khi danh sách ảnh, nhóm trùng
+  /// hoặc quyết định giữ thay đổi. Ảnh rời khỏi mục thì cũng bị bỏ chọn.
+  void _refreshJunk() {
+    _junk = findJunk(
+      _photos,
+      excludedIds: {
+        ..._decidedIds,
+        for (final group in groups)
+          for (final photo in group.photos) photo.id,
+      },
+    );
+    _junkSelected.retainAll({
+      for (final photos in _junk.values)
+        for (final photo in photos) photo.id,
+    });
   }
 
   void _notify() {

@@ -43,18 +43,14 @@ class SqliteAnalysisCache implements AnalysisCache {
       return await (_database ??= (factory ?? databaseFactory).openDatabase(
         path,
         options: OpenDatabaseOptions(
-          version: 1,
-          onCreate: (db, _) => db.execute('''
-            CREATE TABLE $_table (
-              id TEXT PRIMARY KEY,
-              modified_at INTEGER NOT NULL,
-              version INTEGER NOT NULL,
-              hash INTEGER NOT NULL,
-              sharpness REAL NOT NULL,
-              brightness REAL NOT NULL,
-              file_size INTEGER NOT NULL
-            )
-          '''),
+          version: 2,
+          onCreate: (db, _) => _createTable(db),
+          // Bảng cũ thiếu cột và kết quả trong đó thuộc phiên bản thuật toán
+          // cũ, đằng nào cũng phải tính lại.
+          onUpgrade: (db, _, _) async {
+            await db.execute('DROP TABLE IF EXISTS $_table');
+            await _createTable(db);
+          },
         ),
       ));
     } catch (_) {
@@ -62,6 +58,21 @@ class SqliteAnalysisCache implements AnalysisCache {
       rethrow;
     }
   }
+
+  static Future<void> _createTable(Database db) => db.execute('''
+    CREATE TABLE $_table (
+      id TEXT PRIMARY KEY,
+      modified_at INTEGER NOT NULL,
+      version INTEGER NOT NULL,
+      hash INTEGER NOT NULL,
+      sharpness REAL NOT NULL,
+      brightness REAL NOT NULL,
+      region_sharpness REAL,
+      contrast REAL NOT NULL,
+      highlight REAL NOT NULL,
+      file_size INTEGER NOT NULL
+    )
+  ''');
 
   @override
   Future<Map<String, PhotoRecord>> find(List<PhotoInfo> photos) async {
@@ -87,6 +98,9 @@ class SqliteAnalysisCache implements AnalysisCache {
             hash: row['hash'] as int,
             sharpness: (row['sharpness'] as num).toDouble(),
             brightness: (row['brightness'] as num).toDouble(),
+            regionSharpness: (row['region_sharpness'] as num?)?.toDouble(),
+            contrast: (row['contrast'] as num).toDouble(),
+            highlight: (row['highlight'] as num).toDouble(),
           ),
           fileSize: row['file_size'] as int,
         );
@@ -107,6 +121,9 @@ class SqliteAnalysisCache implements AnalysisCache {
         'hash': record.analysis.hash,
         'sharpness': record.analysis.sharpness,
         'brightness': record.analysis.brightness,
+        'region_sharpness': record.analysis.regionSharpness,
+        'contrast': record.analysis.contrast,
+        'highlight': record.analysis.highlight,
         'file_size': record.fileSize,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
     });

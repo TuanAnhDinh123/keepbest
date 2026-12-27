@@ -1,12 +1,15 @@
 import 'package:keepbest/core/grouping/duplicate_selection.dart';
+import 'package:keepbest/core/junk/junk_photos.dart';
 import 'package:keepbest/core/photo_info.dart';
 import 'package:keepbest/data/analysis_cache.dart';
 import 'package:keepbest/data/photo_library.dart';
 import 'package:keepbest/data/resolved_store.dart';
+import 'package:keepbest/features/duplicates/delete_message.dart';
 import 'package:keepbest/features/duplicates/duplicates_controller.dart';
 import 'package:keepbest/features/duplicates/photo_tile.dart';
 import 'package:keepbest/features/duplicates/photo_viewer_page.dart';
 import 'package:keepbest/features/duplicates/resolved_page.dart';
+import 'package:keepbest/features/junk/junk_page.dart';
 import 'package:keepbest/ui/app_colors.dart';
 import 'package:keepbest/ui/strings.dart';
 import 'package:material_ui/material_ui.dart';
@@ -58,6 +61,15 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
           library: widget.library,
           photos: group.photos,
           initialIndex: index,
+          buildActions: (photo) {
+            final group = _controller.groupOf(photo.id);
+            if (group == null) return null;
+            return GroupPhotoActions(
+              controller: _controller,
+              group: group,
+              photo: photo,
+            );
+          },
         ),
       ),
     );
@@ -68,6 +80,15 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
       MaterialPageRoute<void>(
         builder: (context) =>
             ResolvedPage(controller: _controller, library: widget.library),
+      ),
+    );
+  }
+
+  void _openJunk() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) =>
+            JunkPage(controller: _controller, library: widget.library),
       ),
     );
   }
@@ -128,19 +149,7 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
         ? _controller.deleteSelected()
         : _controller.deleteGroup(group));
     if (!mounted) return;
-    final message = switch (outcome.result) {
-      DeleteResult.done => Strings.deleted(
-        outcome.deleted.length,
-        outcome.deletedBytes,
-      ),
-      DeleteResult.partial => Strings.deletedPartly(
-        outcome.deleted.length,
-        outcome.failedCount,
-      ),
-      DeleteResult.cancelled => Strings.deleteCancelled,
-      DeleteResult.unsupported => Strings.deleteUnsupported,
-      DeleteResult.failed => Strings.deleteFailed,
-    };
+    final message = deleteMessage(outcome);
     _showMessage(
       outcome.resolvedSaved
           ? message
@@ -248,6 +257,7 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
     return Column(
       children: [
         if (_controller.limitedAccess) _buildLimitedAccessNotice(),
+        _buildJunkEntry(),
         _buildThresholdSlider(),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -312,6 +322,20 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildJunkEntry() {
+    final photos = [
+      for (final category in JunkCategory.values)
+        ..._controller.junkIn(category),
+    ];
+    return ListTile(
+      leading: const Icon(Icons.cleaning_services_outlined),
+      title: const Text(Strings.junkTitle),
+      subtitle: Text(Strings.photosAndSize(photos.length, totalBytes(photos))),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: _openJunk,
     );
   }
 
@@ -440,13 +464,10 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
           label: Text(
             selected.isEmpty
                 ? Strings.nothingSelected
-                : Strings.deleteButton(selected.length, _totalBytes(selected)),
+                : Strings.deleteButton(selected.length, totalBytes(selected)),
           ),
         ),
       ),
     );
   }
-
-  static int _totalBytes(List<PhotoInfo> photos) =>
-      photos.fold(0, (total, photo) => total + photo.fileSize);
 }

@@ -75,7 +75,7 @@ class LibraryScanner {
         final record = records[photo.id];
         results.add(
           photo.withScanResult(
-            hash: record?.analysis.hash,
+            analysis: record?.analysis,
             fileSize: record?.fileSize ?? 0,
           ),
         );

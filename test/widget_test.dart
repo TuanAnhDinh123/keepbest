@@ -4,6 +4,7 @@ import 'package:keepbest/core/photo_info.dart';
 import 'package:keepbest/data/photo_library.dart';
 import 'package:keepbest/features/duplicates/photo_tile.dart';
 import 'package:keepbest/features/duplicates/photo_viewer_page.dart';
+import 'package:keepbest/features/junk/selectable_photo_grid.dart';
 import 'package:keepbest/main.dart';
 import 'package:keepbest/ui/strings.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,6 +25,18 @@ List<PhotoInfo> threeSimilar() => [
       takenAt: DateTime(2026, 1, 1, 0, 0, 10 - i),
       width: i == 0 ? 200 : 100,
       height: 100,
+    ),
+];
+
+/// Ba ảnh lẻ chụp cách xa nhau: hai ảnh chụp màn hình và một ảnh đen.
+List<PhotoInfo> singles() => [
+  for (final (i, id) in ['s1', 's2', 'dark'].indexed)
+    PhotoInfo(
+      id: id,
+      takenAt: DateTime(2026, 1, 10 - i),
+      width: 1000 + i,
+      height: 1000,
+      isScreenshot: id != 'dark',
     ),
 ];
 
@@ -214,6 +227,94 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.byType(PhotoTile), findsNWidgets(3));
+  });
+
+  testWidgets(
+    'ảnh linh tinh: không chọn sẵn, chọn rồi hủy xóa, giữ lại, bỏ giữ',
+    (tester) async {
+      final library = FakePhotoLibrary(photos: singles(), userConfirms: false);
+      await tester.pumpWidget(keepbestApp(library));
+      await scanLibrary(tester);
+      expect(find.text(Strings.photosAndSize(3, 3 << 20)), findsOneWidget);
+
+      await tester.tap(find.text(Strings.junkTitle));
+      await tester.pumpAndSettle();
+      expect(find.text(Strings.photosAndSize(2, 2 << 20)), findsOneWidget);
+      expect(find.text(Strings.photosAndSize(1, 1 << 20)), findsOneWidget);
+      expect(find.text(Strings.photosAndSize(0, 0)), findsOneWidget);
+
+      await tester.tap(find.text(Strings.screenshots));
+      await tester.pumpAndSettle();
+      expect(find.byType(SelectablePhotoTile), findsNWidgets(2));
+      expect(find.text(Strings.noneSelected), findsOneWidget);
+      await tester.tap(find.text(Strings.delete));
+      await tester.pumpAndSettle();
+      expect(library.trashRequests, isEmpty);
+
+      // Chọn trong màn hình xem lớn, rồi chọn tất cả.
+      await tester.tap(find.byIcon(Icons.zoom_in).first);
+      await tester.pumpAndSettle();
+      expect(find.byType(PhotoViewerPage), findsOneWidget);
+      await tester.tap(find.text(Strings.select));
+      await tester.pumpAndSettle();
+      expect(find.text(Strings.selected), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text(Strings.selectedSummary(1, 1 << 20)), findsOneWidget);
+      await tester.tap(find.text(Strings.selectAllPhotos));
+      await tester.pumpAndSettle();
+
+      // Hủy ở hộp thoại hệ thống thì lựa chọn còn nguyên.
+      await tester.tap(find.text(Strings.delete));
+      await tester.pumpAndSettle();
+      expect(library.trashRequests.single, ['s1', 's2']);
+      expect(find.text(Strings.selectedSummary(2, 2 << 20)), findsOneWidget);
+
+      await tester.tap(find.text(Strings.keepSelected));
+      await tester.pumpAndSettle();
+      expect(find.text(Strings.junkEmpty), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip(Strings.resolvedTitle));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(Strings.keptSinglesTitle));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(SelectablePhotoTile).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(Strings.forgetKept(1)));
+      // Gom nhóm lại chạy trong isolate thật.
+      for (var i = 0; i < 100; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+        if (find.text(Strings.forgetKept(0)).evaluate().isNotEmpty) break;
+      }
+      await tester.pumpAndSettle();
+      expect(find.text(Strings.forgotKept), findsOneWidget);
+      expect(find.byType(SelectablePhotoTile), findsOneWidget);
+    },
+  );
+
+  testWidgets('ảnh linh tinh: màn hình hẹp, chữ to không tràn', (tester) async {
+    tester.view
+      ..physicalSize = const Size(320, 640)
+      ..devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(keepbestApp(FakePhotoLibrary(photos: singles())));
+    await scanLibrary(tester);
+    await tester.tap(find.text(Strings.junkTitle));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Strings.screenshots));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Strings.selectAllPhotos));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('màn hình hẹp, chữ to: đủ nhãn mà không tràn', (tester) async {

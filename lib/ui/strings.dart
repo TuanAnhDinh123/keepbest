@@ -97,6 +97,39 @@ abstract final class Strings {
       '${value.day.toString().padLeft(2, '0')}/'
       '${value.month.toString().padLeft(2, '0')}/${value.year}';
 
+  static const junkTitle = 'Dọn ảnh linh tinh';
+  static const junkIntro =
+      'App chỉ gợi ý, không chọn sẵn ảnh nào. Không gồm ảnh yêu thích, ảnh bạn '
+      'đã giữ và ảnh trong nhóm trùng chưa duyệt.';
+  static const screenshots = 'Ảnh chụp màn hình';
+  static const darkPhotos = 'Ảnh quá tối';
+  static const blurryPhotos = 'Ảnh mờ';
+  static String photoCount(int count) => '${number(count)} ảnh';
+  static String photosAndSize(int count, int bytes) =>
+      '${photoCount(count)} · ${megabytes(bytes)} MB';
+  static const junkEmpty = 'Không có ảnh nào trong mục này.';
+  static const junkHint = 'Chạm vào ảnh để chọn. Chạm kính lúp để xem lớn.';
+  static const selectAllPhotos = 'Chọn tất cả';
+  static const deselectAll = 'Bỏ chọn';
+  static const select = 'Chọn ảnh này';
+  static const selected = 'Đã chọn';
+  static const noneSelected = 'Chưa chọn ảnh nào';
+  static String selectedSummary(int count, int bytes) =>
+      'Đã chọn ${photosAndSize(count, bytes)}';
+  static const keepSelected = 'Giữ lại';
+  static String keptSelected(int count) =>
+      'Đã giữ lại ${photoCount(count)}, lần quét sau không hiện nữa. '
+      'Muốn đổi ý thì vào mục “Đã xử lý”.';
+  static const keepSelectedFailed = 'Không lưu được. Bạn thử lại nhé.';
+  static const keptSinglesTitle = 'Ảnh lẻ đã giữ';
+  static const keptSinglesEmpty = 'Không còn ảnh lẻ nào đã giữ.';
+  static const keptSinglesHint =
+      'Chọn ảnh rồi bấm “Bỏ quyết định giữ” để ảnh được gợi ý lại. '
+      'Không có ảnh nào bị xóa.';
+  static String forgetKept(int count) =>
+      count == 0 ? 'Bỏ quyết định giữ' : 'Bỏ quyết định giữ (${number(count)})';
+  static const forgotKept = 'Đã bỏ quyết định giữ, ảnh có thể được gợi ý lại.';
+
   static const imageLoadFailed = 'Không tải được ảnh';
 
   static String deleteButton(int count, int bytes) =>
