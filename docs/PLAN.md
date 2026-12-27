@@ -28,13 +28,16 @@
 ## 3. Lộ trình
 
 ### Bản 1 – Ảnh trùng và gần giống (Android)
-- [ ] Xin quyền truy cập ảnh, xử lý cả trường hợp người dùng chỉ cho phép một phần ảnh.
-- [ ] Quét thư viện ảnh, hiển thị tiến độ.
-- [ ] Tính dấu vân tay (dHash) cho mỗi ảnh, lưu cache.
-- [ ] So sánh, gom nhóm ảnh trùng hoặc gần giống.
-- [ ] Chấm điểm và chọn sẵn tấm giữ lại trong mỗi nhóm.
-- [ ] Màn hình duyệt nhóm: xem ảnh to, đổi tấm giữ, bỏ chọn ảnh.
-- [ ] Nút "Xóa X ảnh, tiết kiệm Y MB" → hộp thoại xác nhận của hệ thống.
+
+> **Bản thử nghiệm (12/2026):** đã viết code, `flutter analyze` sạch, `flutter test` qua 39/39, build được APK debug. **Chưa thử trên điện thoại.** Chỉ tick một mục khi đã làm đủ và chạy được trên máy thật.
+
+- [ ] Xin quyền truy cập ảnh, xử lý cả trường hợp người dùng chỉ cho phép một phần ảnh. *(đã viết code, chờ thử)*
+- [ ] Quét thư viện ảnh, hiển thị tiến độ. *(đã viết code: trước khi quét hỏi "Quét hết" hoặc "1.200 ảnh gần nhất" – hằng số `DuplicatesController.recentScanLimit`; chờ thử)*
+- [ ] Tính dấu vân tay (dHash) cho mỗi ảnh, lưu cache. *(đã viết dHash; còn thiếu: cache)*
+- [ ] So sánh, gom nhóm ảnh trùng hoặc gần giống. *(đã viết code, có thanh trượt ngưỡng 0–20, chờ thử)*
+- [ ] Chấm điểm và chọn sẵn tấm giữ lại trong mỗi nhóm. *(đã viết theo yêu thích → độ phân giải → dung lượng, có test cho 0/1/nhiều ảnh yêu thích; còn thiếu: độ nét)*
+- [ ] Màn hình duyệt nhóm: xem ảnh to, đổi tấm giữ, bỏ chọn ảnh. *(đã viết: chạm ảnh để xem toàn màn hình, phóng to, vuốt so sánh trong nhóm, chọn giữ/xóa ngay khi xem; chọn xóa bằng ô tích ở góc ảnh; chờ thử)*
+- [ ] Nút "Xóa X ảnh, tiết kiệm Y MB" → hộp thoại xác nhận của hệ thống. *(đã viết code, chuyển vào thùng rác; có thêm nút xóa riêng cho từng nhóm; chờ thử)*
 
 ### Bản 2 – Ảnh mờ và màn hình tổng quan
 - [ ] Phát hiện ảnh mờ, rung (dùng lại phần đo độ nét).
@@ -73,7 +76,7 @@
 
 ### 4.3. Tăng tốc và giảm nhầm
 - Sắp xếp ảnh theo **thời gian chụp**, chỉ so các ảnh nằm trong một cửa sổ thời gian (ví dụ 5 phút).
-- Riêng ảnh **trùng y hệt** (cùng dấu vân tay, cùng kích thước) thì so trên toàn thư viện, bất kể thời gian (bắt được ảnh tải đi tải lại nhiều lần).
+- Riêng ảnh **trùng y hệt** (cùng dấu vân tay, cùng chiều rộng × cao, cùng dung lượng file) thì so trên toàn thư viện, bất kể thời gian (bắt được ảnh tải đi tải lại nhiều lần).
 - Lưu cache theo `asset id + thời gian sửa đổi`, lần quét sau chỉ xử lý ảnh mới.
 
 ### 4.4. Gom nhóm
@@ -116,6 +119,12 @@ Chấm điểm mỗi ảnh trong nhóm, ưu tiên theo thứ tự:
 - Thứ tự: Android trước, iOS sau.
 - Gộp tìm ảnh trùng, ảnh mờ và nén vào chung một app.
 - Không có backend, xử lý hoàn toàn trên máy.
+- Xóa ảnh = chuyển vào thùng rác hệ thống (Android 11+). Bản thử nghiệm **không xóa** trên Android 10 trở xuống, vì ở đó ảnh sẽ mất vĩnh viễn.
+- "Trùng y hệt" phải cùng cả dung lượng file, để ảnh nền trơn hay ảnh tối (dấu vân tay dễ giống nhau) không bị gom nhầm trên toàn thư viện.
+- Phạm vi quét: người dùng chọn "Quét hết" hoặc "1.200 ảnh gần nhất" (mới nhất theo ngày tạo, Android là `DATE_ADDED`). Đóng hộp thoại thì không quét.
+- Sau khi xóa (theo nhóm hoặc xóa tất cả): **không quét hay gom nhóm lại**, chỉ bỏ những ảnh đã thực sự bị xóa; nhóm đã xóa hết ảnh được chọn thì bỏ khỏi danh sách. Kéo thanh ngưỡng sau đó sẽ gom lại từ đầu trên các ảnh còn lại.
+- Ảnh yêu thích: đọc từ `MediaStore.IS_FAVORITE`, chỉ có từ **Android 11** trở lên (Android 10 trở xuống luôn coi là "không yêu thích"). Chỉ thấy ảnh mà ứng dụng thư viện đã ghi trạng thái yêu thích vào MediaStore – cần thử với Google Photos / thư viện của hãng.
+- Xem ảnh to: tải bản giải mã từ ảnh gốc, cạnh dài tối đa 4096 px (không phải thumbnail nhỏ), để không tốn bộ nhớ với ảnh 48–200 MP.
 
 ## 8. Câu hỏi còn mở
 - Ngưỡng Hamming và cửa sổ thời gian tối ưu (cần thử trên ảnh thật).
