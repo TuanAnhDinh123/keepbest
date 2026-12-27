@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keepbest/core/grouping/group_photos.dart';
 import 'package:keepbest/core/photo_info.dart';
@@ -92,6 +94,26 @@ void main() {
       groupSimilarPhotos([photo('a', hash: null), photo('b', hash: null)]),
       isEmpty,
     );
+  });
+
+  test('20.000 ảnh cùng một thời điểm vẫn gom xong nhanh', () {
+    final random = Random(1);
+    int randomHash() =>
+        (random.nextInt(1 << 32) << 32) | random.nextInt(1 << 32);
+    final photos = [
+      for (var i = 0; i < 19998; i++)
+        photo('$i', hash: randomHash(), fileSize: i + 1),
+      photo('x', hash: 0),
+      photo('y', hash: 1),
+    ];
+    final watch = Stopwatch()..start();
+    final groups = groupSimilarPhotos(photos, threshold: 2);
+    printOnFailure('Gom nhóm mất ${watch.elapsedMilliseconds} ms');
+    expect(idsOf(groups), [
+      {'x', 'y'},
+    ]);
+    // Giới hạn rộng, chỉ để phát hiện thuật toán bị chậm đi nhiều lần.
+    expect(watch.elapsed, lessThan(const Duration(seconds: 15)));
   });
 
   test('nhóm mới nhất đứng trước', () {

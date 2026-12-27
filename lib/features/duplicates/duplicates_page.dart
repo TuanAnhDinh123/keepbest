@@ -1,5 +1,6 @@
 import 'package:keepbest/core/grouping/duplicate_selection.dart';
 import 'package:keepbest/core/photo_info.dart';
+import 'package:keepbest/data/analysis_cache.dart';
 import 'package:keepbest/data/photo_library.dart';
 import 'package:keepbest/features/duplicates/duplicates_controller.dart';
 import 'package:keepbest/features/duplicates/photo_tile.dart';
@@ -9,9 +10,10 @@ import 'package:keepbest/ui/strings.dart';
 import 'package:material_ui/material_ui.dart';
 
 class DuplicatesPage extends StatefulWidget {
-  const DuplicatesPage({super.key, required this.library});
+  const DuplicatesPage({super.key, required this.library, required this.cache});
 
   final PhotoLibrary library;
+  final AnalysisCache cache;
 
   @override
   State<DuplicatesPage> createState() => _DuplicatesPageState();
@@ -20,7 +22,7 @@ class DuplicatesPage extends StatefulWidget {
 class _DuplicatesPageState extends State<DuplicatesPage> {
   static const _maxThreshold = 20;
 
-  late final _controller = DuplicatesController(widget.library);
+  late final _controller = DuplicatesController(widget.library, widget.cache);
 
   /// Giá trị tạm khi đang kéo thanh trượt, thả tay mới gom nhóm lại.
   double? _draggedThreshold;
@@ -31,38 +33,9 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
     super.dispose();
   }
 
-  /// Hỏi quét hết hay chỉ ảnh gần nhất. Đóng hộp thoại thì không quét.
-  Future<void> _chooseScopeAndScan() async {
-    final scope = await showDialog<ScanScope>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: const Text(Strings.scanScopeTitle),
-        children: [
-          ListTile(
-            leading: const Icon(Icons.photo_library_outlined),
-            title: const Text(Strings.scanAll),
-            subtitle: const Text(Strings.scanAllDetail),
-            onTap: () => Navigator.pop(context, ScanScope.all),
-          ),
-          ListTile(
-            leading: const Icon(Icons.schedule),
-            title: Text(
-              Strings.scanRecent(DuplicatesController.recentScanLimit),
-            ),
-            subtitle: const Text(Strings.scanRecentDetail),
-            onTap: () => Navigator.pop(context, ScanScope.recent),
-          ),
-        ],
-      ),
-    );
-    if (scope == null || !mounted) return;
-    await _controller.scan(scope);
-  }
-
   Future<void> _chooseMorePhotos() async {
     await widget.library.chooseMorePhotos();
-    // Người dùng vừa chọn phạm vi ở lần quét trước, dùng lại phạm vi đó.
-    if (mounted) await _controller.scan(_controller.scope);
+    if (mounted) await _controller.scan();
   }
 
   void _openViewer(DuplicateGroup group, int index) {
@@ -111,7 +84,7 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
             actions: [
               if (done)
                 TextButton(
-                  onPressed: _controller.deleting ? null : _chooseScopeAndScan,
+                  onPressed: _controller.deleting ? null : _controller.scan,
                   child: const Text(Strings.rescan),
                 ),
             ],
@@ -144,7 +117,7 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: 24),
             FilledButton.icon(
-              onPressed: _chooseScopeAndScan,
+              onPressed: _controller.scan,
               icon: const Icon(Icons.search),
               label: const Text(Strings.scan),
             ),
@@ -173,6 +146,16 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
             Text(
               total == 0 ? Strings.preparing : Strings.scanning(scanned, total),
             ),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: _controller.stopRequested
+                  ? null
+                  : _controller.stopScan,
+              icon: const Icon(Icons.stop),
+              label: Text(
+                _controller.stopRequested ? Strings.stopping : Strings.stop,
+              ),
+            ),
           ],
         ),
       ),
@@ -189,7 +172,12 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Text(
             [
-              Strings.summary(groups.length, _controller.totalCount),
+              if (_controller.scannedCount < _controller.totalCount)
+                Strings.stopped(
+                  _controller.scannedCount,
+                  _controller.totalCount,
+                ),
+              Strings.summary(groups.length, _controller.scannedCount),
               if (_controller.unreadableCount > 0)
                 Strings.unreadable(_controller.unreadableCount),
               if (groups.isNotEmpty) Strings.hint,
@@ -292,7 +280,7 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
                 ),
               ),
               TextButton.icon(
-                onPressed: selected.isEmpty || _controller.deleting
+                onPressed: selected.isEmpty || _controller.busy
                     ? null
                     : () => _delete(_controller.deleteGroup(group)),
                 style: TextButton.styleFrom(foregroundColor: AppColors.delete),
@@ -334,7 +322,7 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: FilledButton.icon(
-          onPressed: selected.isEmpty || _controller.deleting
+          onPressed: selected.isEmpty || _controller.busy
               ? null
               : () => _delete(_controller.deleteSelected()),
           icon: const Icon(Icons.delete_outline),

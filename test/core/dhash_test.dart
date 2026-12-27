@@ -1,24 +1,7 @@
-import 'dart:typed_data';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keepbest/core/hashing/dhash.dart';
 
-/// Tạo ảnh xám, [brightness] trả về độ sáng 0–255 theo vị trí 0.0–1.0.
-RgbaImage grayImage(
-  int width,
-  int height,
-  int Function(double x, double y) brightness,
-) {
-  final bytes = Uint8List(width * height * 4);
-  for (var y = 0; y < height; y++) {
-    for (var x = 0; x < width; x++) {
-      final value = brightness(x / width, y / height);
-      bytes.fillRange((y * width + x) * 4, (y * width + x) * 4 + 3, value);
-      bytes[(y * width + x) * 4 + 3] = 255;
-    }
-  }
-  return RgbaImage(bytes, width, height);
-}
+import '../gray_image.dart';
 
 void main() {
   group('computeDHash', () {
@@ -42,15 +25,6 @@ void main() {
 
     test('ảnh nhỏ hơn 9x8 không bị lỗi', () {
       expect(computeDHash(grayImage(1, 1, (x, y) => 100)), 0);
-    });
-
-    test('ảnh lỗi trong danh sách cho kết quả null', () {
-      final hashes = computeDHashes([
-        null,
-        RgbaImage(Uint8List(0), 10, 10),
-        grayImage(9, 8, (x, y) => 100),
-      ]);
-      expect(hashes, [null, null, 0]);
     });
   });
 

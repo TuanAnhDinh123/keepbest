@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keepbest/core/photo_info.dart';
 import 'package:keepbest/data/photo_library.dart';
-import 'package:keepbest/features/duplicates/duplicates_controller.dart';
 import 'package:keepbest/features/duplicates/photo_tile.dart';
 import 'package:keepbest/features/duplicates/photo_viewer_page.dart';
 import 'package:keepbest/main.dart';
@@ -10,7 +9,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'fake_photo_library.dart';
 
-final recentOption = Strings.scanRecent(DuplicatesController.recentScanLimit);
+Widget keepbestApp(FakePhotoLibrary library) =>
+    KeepbestApp(library: library, cache: FakeAnalysisCache());
 
 /// Ba ảnh giống nhau: ảnh đầu tiên là tấm giữ, hai ảnh sau được chọn sẵn để xóa.
 List<PhotoInfo> threeSimilar() => [
@@ -23,11 +23,13 @@ List<PhotoInfo> threeSimilar() => [
     ),
 ];
 
-Future<void> scanRecent(WidgetTester tester) async {
+Future<void> scanLibrary(WidgetTester tester) async {
   await tester.tap(find.text(Strings.scan));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text(recentOption));
   await tester.pump();
+  await waitForScan(tester);
+}
+
+Future<void> waitForScan(WidgetTester tester) async {
   // Dấu vân tay được tính trong isolate thật, phải chờ bằng thời gian thật.
   for (var i = 0; i < 100; i++) {
     if (find.byType(LinearProgressIndicator).evaluate().isEmpty) break;
@@ -44,55 +46,46 @@ Finder tile(int index) => find.byType(PhotoTile).at(index);
 void main() {
   testWidgets('bị từ chối quyền thì hiện hướng dẫn mở Cài đặt', (tester) async {
     await tester.pumpWidget(
-      KeepbestApp(library: FakePhotoLibrary(access: PhotoAccess.denied)),
+      keepbestApp(FakePhotoLibrary(access: PhotoAccess.denied)),
     );
     expect(find.text(Strings.scan), findsOneWidget);
 
-    await scanRecent(tester);
+    await scanLibrary(tester);
 
     expect(find.text(Strings.accessDenied), findsOneWidget);
     expect(find.text(Strings.openSettings), findsOneWidget);
   });
 
   testWidgets('không có ảnh giống nhau thì không hiện nút xóa', (tester) async {
-    await tester.pumpWidget(KeepbestApp(library: FakePhotoLibrary()));
-    await scanRecent(tester);
+    await tester.pumpWidget(keepbestApp(FakePhotoLibrary()));
+    await scanLibrary(tester);
 
     expect(find.text(Strings.noGroups), findsOneWidget);
     expect(find.text(Strings.nothingSelected), findsNothing);
   });
 
-  testWidgets('popup hỏi phạm vi quét, đóng popup thì không quét', (
-    tester,
-  ) async {
-    final library = FakePhotoLibrary(photos: threeSimilar());
-    await tester.pumpWidget(KeepbestApp(library: library));
-
+  testWidgets('bấm Quét là quét ngay, có tiến độ và nút dừng', (tester) async {
+    await tester.pumpWidget(
+      keepbestApp(FakePhotoLibrary(photos: threeSimilar())),
+    );
     await tester.tap(find.text(Strings.scan));
-    await tester.pumpAndSettle();
-    expect(find.text(Strings.scanAll), findsOneWidget);
-    expect(find.text('1.200 ảnh gần nhất'), findsOneWidget);
+    await tester.pump();
+    expect(find.text(Strings.scanning(0, 3)), findsOneWidget);
 
-    await tester.tapAt(const Offset(5, 5)); // chạm ra ngoài popup
-    await tester.pumpAndSettle();
-    expect(find.text(Strings.scanAll), findsNothing);
-    expect(find.text(Strings.intro), findsOneWidget);
-    expect(library.loadLimits, isEmpty);
-
-    await tester.tap(find.text(Strings.scan));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(Strings.scanAll));
-    await tester.pumpAndSettle();
-    expect(library.loadLimits, [null]);
+    await tester.tap(find.text(Strings.stop));
+    await tester.pump();
+    expect(find.text(Strings.stopping), findsOneWidget);
+    await waitForScan(tester);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
   });
 
   testWidgets('ô tích ở góc dùng để chọn, chạm vào ảnh thì mở màn hình xem', (
     tester,
   ) async {
     await tester.pumpWidget(
-      KeepbestApp(library: FakePhotoLibrary(photos: threeSimilar())),
+      keepbestApp(FakePhotoLibrary(photos: threeSimilar())),
     );
-    await scanRecent(tester);
+    await scanLibrary(tester);
     expect(find.text(Strings.deleteGroupButton(2)), findsOneWidget);
 
     await tester.tap(
@@ -112,9 +105,9 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      KeepbestApp(library: FakePhotoLibrary(photos: threeSimilar())),
+      keepbestApp(FakePhotoLibrary(photos: threeSimilar())),
     );
-    await scanRecent(tester);
+    await scanLibrary(tester);
 
     await tester.tap(tile(1));
     await tester.pumpAndSettle();
@@ -147,8 +140,8 @@ void main() {
     tester,
   ) async {
     final library = FakePhotoLibrary(photos: threeSimilar());
-    await tester.pumpWidget(KeepbestApp(library: library));
-    await scanRecent(tester);
+    await tester.pumpWidget(keepbestApp(library));
+    await scanLibrary(tester);
 
     await tester.tap(find.text(Strings.deleteGroupButton(2)));
     await tester.pumpAndSettle();

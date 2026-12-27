@@ -1,18 +1,14 @@
 import 'dart:isolate';
-import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:keepbest/core/grouping/duplicate_selection.dart';
 import 'package:keepbest/core/grouping/group_photos.dart';
-import 'package:keepbest/core/hashing/dhash.dart';
 import 'package:keepbest/core/photo_info.dart';
+import 'package:keepbest/data/analysis_cache.dart';
+import 'package:keepbest/data/library_scanner.dart';
 import 'package:keepbest/data/photo_library.dart';
 
 enum ScanPhase { idle, denied, scanning, done, failed }
-
-/// Phạm vi quét: toàn bộ thư viện hoặc [DuplicatesController.recentScanLimit]
-/// ảnh gần nhất.
-enum ScanScope { all, recent }
 
 enum DeleteResult { done, partial, cancelled, unsupported, failed }
 
@@ -35,18 +31,18 @@ class DeleteOutcome {
 
 /// Điều khiển việc quét, gom nhóm, chọn và xóa ảnh trùng.
 class DuplicatesController extends ChangeNotifier {
-  DuplicatesController(this.library);
-
-  /// Số ảnh mới nhất được quét khi chọn "ảnh gần nhất".
-  static const recentScanLimit = 1200;
-  static const _batchSize = 20;
+  DuplicatesController(this.library, AnalysisCache cache)
+    : _scanner = LibraryScanner(library, cache);
 
   final PhotoLibrary library;
+  final LibraryScanner _scanner;
 
-  ScanScope _scope = ScanScope.recent;
   ScanPhase _phase = ScanPhase.idle;
   bool _limitedAccess = false;
   bool _deleting = false;
+  bool _stopRequested = false;
+  bool _regrouping = false;
+  int _regroupRun = 0;
   bool _disposed = false;
   int _scannedCount = 0;
   int _totalCount = 0;
@@ -54,11 +50,17 @@ class DuplicatesController extends ChangeNotifier {
   List<PhotoInfo> _photos = const [];
   DuplicateSelection _selection = DuplicateSelection();
 
-  /// Phạm vi của lần quét gần nhất.
-  ScanScope get scope => _scope;
   ScanPhase get phase => _phase;
   bool get limitedAccess => _limitedAccess;
   bool get deleting => _deleting;
+
+  /// Đang xóa hoặc đang gom nhóm lại, chưa được xóa tiếp.
+  bool get busy => _deleting || _regrouping;
+
+  /// Người dùng đã bấm dừng ở lần quét này.
+  bool get stopRequested => _stopRequested;
+
+  /// Số ảnh đã xử lý. Ít hơn [totalCount] nếu dừng giữa chừng.
   int get scannedCount => _scannedCount;
   int get totalCount => _totalCount;
   int get threshold => _threshold;
@@ -84,10 +86,11 @@ class DuplicatesController extends ChangeNotifier {
     return null;
   }
 
-  Future<void> scan(ScanScope scope) async {
+  /// Quét toàn bộ thư viện. Ảnh đã phân tích ở lần trước thì dùng lại kết quả.
+  Future<void> scan() async {
     if (_phase == ScanPhase.scanning || _deleting) return;
-    _scope = scope;
     _phase = ScanPhase.scanning;
+    _stopRequested = false;
     _scannedCount = 0;
     _totalCount = 0;
     _photos = const [];
@@ -103,24 +106,22 @@ class DuplicatesController extends ChangeNotifier {
         return;
       }
 
-      final recent = await library.loadPhotos(
-        limit: scope == ScanScope.recent ? recentScanLimit : null,
+      _photos = await _scanner.scan(
+        fullAccess: access == PhotoAccess.full,
+        shouldStop: () => _stopRequested || _disposed,
+        onProgress: (done, total) {
+          _scannedCount = done;
+          _totalCount = total;
+          _notify();
+        },
       );
-      _totalCount = recent.length;
-      _notify();
-
-      final scanned = <PhotoInfo>[];
-      for (var start = 0; start < recent.length; start += _batchSize) {
-        if (_disposed) return;
-        final end = math.min(start + _batchSize, recent.length);
-        scanned.addAll(await _scanBatch(recent.sublist(start, end)));
-        _scannedCount = scanned.length;
-        _notify();
+      if (_disposed) return;
+      if (_stopRequested && _photos.isEmpty) {
+        _phase = ScanPhase.idle;
+      } else {
+        await _regroup();
+        _phase = ScanPhase.done;
       }
-
-      _photos = scanned;
-      _regroup();
-      _phase = ScanPhase.done;
     } catch (error, stack) {
       debugPrint('Quét ảnh thất bại: $error\n$stack');
       _phase = ScanPhase.failed;
@@ -128,11 +129,21 @@ class DuplicatesController extends ChangeNotifier {
     _notify();
   }
 
-  void setThreshold(int value) {
+  /// Dừng sau đợt ảnh đang làm dở, rồi hiện kết quả của phần đã xử lý.
+  void stopScan() {
+    if (_phase != ScanPhase.scanning || _stopRequested) return;
+    _stopRequested = true;
+    _notify();
+  }
+
+  Future<void> setThreshold(int value) async {
     if (value == _threshold || _deleting) return;
     _threshold = value;
-    _regroup();
-    _notify();
+    try {
+      await _regroup();
+    } catch (error, stack) {
+      debugPrint('Gom nhóm thất bại: $error\n$stack');
+    }
   }
 
   void toggle(DuplicateGroup group, PhotoInfo photo) {
@@ -157,7 +168,7 @@ class DuplicatesController extends ChangeNotifier {
   /// Không quét hay gom nhóm lại: chỉ bỏ những ảnh đã thực sự bị xóa, để vị trí
   /// cuộn và lựa chọn ở các nhóm khác giữ nguyên.
   Future<DeleteOutcome> _delete(List<PhotoInfo> photos) async {
-    if (photos.isEmpty || _deleting) {
+    if (photos.isEmpty || busy) {
       return const DeleteOutcome(DeleteResult.cancelled);
     }
     _deleting = true;
@@ -175,6 +186,7 @@ class DuplicatesController extends ChangeNotifier {
       ];
       final deletedIds = {for (final p in deleted) p.id};
       _photos = _photos.where((p) => !deletedIds.contains(p.id)).toList();
+      _scannedCount -= deleted.length;
       _totalCount -= deleted.length;
       _selection.removeDeleted(deletedIds);
       final failedCount = photos.length - deleted.length;
@@ -192,30 +204,21 @@ class DuplicatesController extends ChangeNotifier {
     }
   }
 
-  Future<List<PhotoInfo>> _scanBatch(List<PhotoInfo> batch) async {
-    final loaded = await Future.wait(batch.map(_loadPhotoData));
-    final hashes = await _hashInIsolate([
-      for (final (pixels, _) in loaded) pixels,
-    ]);
-    return [
-      for (var i = 0; i < batch.length; i++)
-        batch[i].withScanResult(hash: hashes[i], fileSize: loaded[i].$2),
-    ];
-  }
-
-  /// Một ảnh hỏng không được làm dừng cả lần quét.
-  Future<(RgbaImage?, int)> _loadPhotoData(PhotoInfo photo) async {
+  /// Gom nhóm trong isolate. Nếu bị gọi lại trong lúc đang chạy (kéo thanh
+  /// ngưỡng liên tục, quét lại) thì chỉ kết quả của lần gọi cuối được dùng.
+  Future<void> _regroup() async {
+    final run = ++_regroupRun;
+    _regrouping = true;
+    _notify();
     try {
-      final pixels = await library.loadSmallPixels(photo.id);
-      return (pixels, await library.fileSize(photo.id));
-    } catch (error) {
-      debugPrint('Không đọc được ảnh ${photo.id}: $error');
-      return (null, 0);
+      final groups = await _groupInIsolate(_photos, _threshold);
+      if (run == _regroupRun) _selection.setGroups(groups);
+    } finally {
+      if (run == _regroupRun) {
+        _regrouping = false;
+        _notify();
+      }
     }
-  }
-
-  void _regroup() {
-    _selection.setGroups(groupSimilarPhotos(_photos, threshold: _threshold));
   }
 
   void _notify() {
@@ -230,5 +233,7 @@ class DuplicatesController extends ChangeNotifier {
 }
 
 // Để ngoài class để isolate chỉ nhận danh sách ảnh, không kéo theo controller.
-Future<List<int?>> _hashInIsolate(List<RgbaImage?> images) =>
-    Isolate.run(() => computeDHashes(images));
+Future<List<List<PhotoInfo>>> _groupInIsolate(
+  List<PhotoInfo> photos,
+  int threshold,
+) => Isolate.run(() => groupSimilarPhotos(photos, threshold: threshold));

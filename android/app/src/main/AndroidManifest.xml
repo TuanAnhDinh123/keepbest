@@ -8,7 +8,9 @@
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32"/>
 
+    <!-- allowBackup=false: dữ liệu phân tích ảnh không được sao lưu lên mạng -->
     <application
+        android:allowBackup="false"
         android:label="Keepbest"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

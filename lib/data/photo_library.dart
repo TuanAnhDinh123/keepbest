@@ -18,13 +18,17 @@ abstract interface class PhotoLibrary {
 
   Future<void> openSettings();
 
-  /// Lấy ảnh theo thứ tự mới nhất trước, chưa có dấu vân tay và dung lượng.
-  /// [limit] là `null` thì lấy toàn bộ thư viện.
-  Future<List<PhotoInfo>> loadPhotos({int? limit});
+  /// Số ảnh app được phép xem.
+  Future<int> countPhotos();
+
+  /// Lấy một trang ảnh theo thứ tự mới nhất trước, chưa có dấu vân tay và dung
+  /// lượng. Trang có thể ít hơn [count] nếu có ảnh đã mất file.
+  Future<List<PhotoInfo>> loadPhotos({required int start, required int count});
 
   Future<int> fileSize(String id);
 
-  /// Pixel của thumbnail nhỏ, dùng để tính dấu vân tay.
+  /// Pixel của thumbnail nhỏ, dùng để phân tích ảnh. Đổi kích thước thumbnail
+  /// thì phải tăng `analysisVersion`.
   Future<RgbaImage?> loadSmallPixels(String id);
 
   /// Thumbnail dạng JPEG để hiển thị.
@@ -42,16 +46,21 @@ abstract interface class PhotoLibrary {
 }
 
 class DevicePhotoLibrary implements PhotoLibrary {
-  static const _hashThumbnailSize = ThumbnailSize.square(64);
+  static const _analysisThumbnailSize = ThumbnailSize.square(256);
   static const _displayThumbnailSize = ThumbnailSize.square(300);
   static const _android11 = 30;
-  static const _pageSize = 500;
 
   /// Cạnh dài tối đa của ảnh khi xem toàn màn hình. Đủ nét để phóng to xem
   /// chi tiết mà không giải mã nguyên ảnh 48–200 MP làm tốn bộ nhớ.
   static const _fullImageMaxSide = 4096;
 
-  final Map<String, AssetEntity> _assets = {};
+  /// Mới nhất trước theo ngày tạo (Android: DATE_ADDED).
+  static final _newestFirst = FilterOptionGroup(orders: const [OrderOption()]);
+
+  /// Lấy thumbnail, dung lượng hay xóa ảnh chỉ cần id, nên không phải giữ thông
+  /// tin của cả thư viện trong bộ nhớ.
+  static AssetEntity _imageWithId(String id) =>
+      AssetEntity(id: id, typeInt: AssetType.image.index, width: 0, height: 0);
 
   @override
   Future<PhotoAccess> requestAccess() async {
@@ -78,52 +87,42 @@ class DevicePhotoLibrary implements PhotoLibrary {
   Future<void> openSettings() => PhotoManager.openSetting();
 
   @override
-  Future<List<PhotoInfo>> loadPhotos({int? limit}) async {
-    // Mới nhất trước theo ngày tạo (Android: DATE_ADDED).
-    final filter = FilterOptionGroup(orders: const [OrderOption()]);
-    final total = await PhotoManager.getAssetCount(
-      type: RequestType.image,
-      filterOption: filter,
-    );
-    final count = limit == null ? total : math.min(limit, total);
+  Future<int> countPhotos() => PhotoManager.getAssetCount(
+    type: RequestType.image,
+    filterOption: _newestFirst,
+  );
 
-    _assets.clear();
-    final assets = <AssetEntity>[];
-    for (var start = 0; start < count; start += _pageSize) {
-      final page = await PhotoManager.getAssetListRange(
-        start: start,
-        end: math.min(start + _pageSize, count),
-        type: RequestType.image,
-        filterOption: filter,
-      );
-      // Thư viện có thể thay đổi giữa hai lần lấy trang, bỏ ảnh bị lặp.
-      for (final asset in page) {
-        if (_assets.containsKey(asset.id)) continue;
-        _assets[asset.id] = asset;
-        assets.add(asset);
-      }
-    }
+  @override
+  Future<List<PhotoInfo>> loadPhotos({
+    required int start,
+    required int count,
+  }) async {
+    final page = await PhotoManager.getAssetListRange(
+      start: start,
+      end: start + count,
+      type: RequestType.image,
+      filterOption: _newestFirst,
+    );
     return [
-      for (final asset in assets)
+      for (final asset in page)
         PhotoInfo(
           id: asset.id,
           takenAt: asset.createDateTime,
           width: asset.width,
           height: asset.height,
+          modifiedAt: asset.modifiedDateSecond ?? 0,
           isFavorite: asset.isFavorite,
         ),
     ];
   }
 
   @override
-  Future<int> fileSize(String id) async => await _assets[id]?.fileSize ?? 0;
+  Future<int> fileSize(String id) => _imageWithId(id).fileSize;
 
   @override
   Future<RgbaImage?> loadSmallPixels(String id) async {
-    final encoded = await _assets[id]?.thumbnailDataWithSize(
-      _hashThumbnailSize,
-      quality: 95,
-    );
+    final encoded = await _imageWithId(id)
+        .thumbnailDataWithSize(_analysisThumbnailSize, quality: 95);
     if (encoded == null) return null;
 
     final codec = await ui.instantiateImageCodec(encoded);
@@ -146,12 +145,13 @@ class DevicePhotoLibrary implements PhotoLibrary {
   }
 
   @override
-  Future<Uint8List?> loadThumbnail(String id) async =>
-      _assets[id]?.thumbnailDataWithSize(_displayThumbnailSize, quality: 85);
+  Future<Uint8List?> loadThumbnail(String id) =>
+      _imageWithId(id)
+          .thumbnailDataWithSize(_displayThumbnailSize, quality: 85);
 
   @override
   Future<Uint8List?> loadFullImage(String id) async {
-    final asset = _assets[id];
+    final asset = await AssetEntity.fromId(id);
     if (asset == null) return null;
     // Kích thước đã xoay đúng chiều, để ảnh trả về không bị cắt hay méo.
     final size = asset.orientatedSize;
@@ -182,9 +182,10 @@ class DevicePhotoLibrary implements PhotoLibrary {
 
   @override
   Future<Set<String>> moveToTrash(List<String> ids) async {
-    final assets = [for (final id in ids) ?_assets[id]];
-    if (assets.isEmpty) return {};
-    final moved = await PhotoManager.editor.android.moveToTrash(assets);
+    if (ids.isEmpty) return {};
+    final moved = await PhotoManager.editor.android.moveToTrash([
+      for (final id in ids) _imageWithId(id),
+    ]);
     return moved.toSet();
   }
 }

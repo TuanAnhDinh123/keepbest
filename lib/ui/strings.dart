@@ -8,14 +8,14 @@ abstract final class Strings {
       'Tìm ảnh trùng và gần giống trong thư viện ảnh của bạn.\n'
       'Ảnh chỉ được xử lý trên máy, không gửi đi đâu.';
 
-  static const scanScopeTitle = 'Quét ảnh nào?';
-  static const scanAll = 'Quét hết';
-  static const scanAllDetail =
-      'Toàn bộ ảnh trong máy. Thư viện lớn có thể mất vài phút.';
-  static String scanRecent(int limit) => '${number(limit)} ảnh gần nhất';
-  static const scanRecentDetail = 'Nhanh hơn. Ảnh mới chụp được quét trước.';
   static const preparing = 'Đang chuẩn bị…';
-  static String scanning(int done, int total) => 'Đang quét $done/$total ảnh…';
+  static String scanning(int done, int total) =>
+      'Đã xử lý ${number(done)}/${number(total)} ảnh';
+  static const stop = 'Dừng';
+  static const stopping = 'Đang dừng…';
+  static String stopped(int done, int total) =>
+      'Đã dừng ở ${number(done)}/${number(total)} ảnh. '
+      'Bấm “Quét lại” để quét tiếp phần còn lại.';
 
   static const accessDenied =
       'Keepbest cần quyền xem ảnh để tìm ảnh trùng. '
@@ -30,8 +30,9 @@ abstract final class Strings {
   static const loose = 'Lỏng';
 
   static String summary(int groups, int photos) =>
-      'Tìm thấy $groups nhóm trong $photos ảnh';
-  static String unreadable(int count) => '$count ảnh không đọc được, đã bỏ qua';
+      'Tìm thấy ${number(groups)} nhóm trong ${number(photos)} ảnh';
+  static String unreadable(int count) =>
+      '${number(count)} ảnh không đọc được, đã bỏ qua';
   static const noGroups =
       'Không có ảnh nào giống nhau ở ngưỡng này. Thử kéo thanh trượt sang “Lỏng”.';
   static const hint =

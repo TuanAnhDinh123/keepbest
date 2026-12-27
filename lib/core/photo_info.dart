@@ -5,6 +5,7 @@ class PhotoInfo {
     required this.takenAt,
     required this.width,
     required this.height,
+    this.modifiedAt = 0,
     this.fileSize = 0,
     this.isFavorite = false,
     this.hash,
@@ -14,6 +15,9 @@ class PhotoInfo {
   final DateTime takenAt;
   final int width;
   final int height;
+
+  /// Thời gian sửa đổi (giây, unix), `0` nếu chưa biết.
+  final int modifiedAt;
 
   /// Dung lượng tính bằng byte, `0` nếu chưa biết.
   final int fileSize;
@@ -30,6 +34,7 @@ class PhotoInfo {
       takenAt: takenAt,
       width: width,
       height: height,
+      modifiedAt: modifiedAt,
       fileSize: fileSize,
       isFavorite: isFavorite,
       hash: hash,

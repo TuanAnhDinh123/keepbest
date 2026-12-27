@@ -32,27 +32,16 @@ int computeDHash(RgbaImage image) {
   return hash;
 }
 
-/// Tính dấu vân tay cho nhiều ảnh. Ảnh `null` hoặc hỏng cho kết quả `null`.
-List<int?> computeDHashes(List<RgbaImage?> images) {
-  return images.map((image) {
-    if (image == null) return null;
-    try {
-      return computeDHash(image);
-    } on ArgumentError {
-      return null;
-    }
-  }).toList();
-}
-
 /// Số bit khác nhau giữa hai dấu vân tay (0 đến 64).
+///
+/// Đếm bit song song (cộng dồn theo cặp, theo 4 bit, rồi theo byte) thay vì
+/// từng bit một, vì hàm này được gọi hàng triệu lần khi gom nhóm.
 int hammingDistance(int a, int b) {
-  var diff = a ^ b;
-  var count = 0;
-  while (diff != 0) {
-    diff &= diff - 1; // xóa bit 1 thấp nhất
-    count++;
-  }
-  return count;
+  var bits = a ^ b;
+  bits -= (bits >>> 1) & 0x5555555555555555;
+  bits = (bits & 0x3333333333333333) + ((bits >>> 2) & 0x3333333333333333);
+  bits = (bits + (bits >>> 4)) & 0x0f0f0f0f0f0f0f0f;
+  return (bits * 0x0101010101010101) >>> 56;
 }
 
 /// Thu nhỏ bằng cách lấy độ sáng trung bình của từng ô.

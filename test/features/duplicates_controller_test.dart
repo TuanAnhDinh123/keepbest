@@ -48,11 +48,12 @@ void main() {
   test('quét xong gom nhóm, báo tiến độ và bỏ qua ảnh hỏng', () async {
     final controller = DuplicatesController(
       FakePhotoLibrary(photos: similarPhotos(45), unreadableIds: {'7'}),
+      FakeAnalysisCache(),
     );
     final progress = <int>{};
     controller.addListener(() => progress.add(controller.scannedCount));
 
-    await controller.scan(ScanScope.all);
+    await controller.scan();
 
     expect(controller.phase, ScanPhase.done);
     expect(progress, {0, 20, 40, 45});
@@ -62,34 +63,62 @@ void main() {
     expect(controller.selectedPhotos, hasLength(43));
   });
 
-  test(
-    'phạm vi quét: gần nhất lấy tối đa 1.200 ảnh, quét hết thì không giới hạn',
-    () async {
-      final library = FakePhotoLibrary(photos: similarPhotos(3));
-      final controller = DuplicatesController(library);
+  test('dừng giữa chừng thì hiện kết quả phần đã xử lý', () async {
+    final controller = DuplicatesController(
+      FakePhotoLibrary(photos: similarPhotos(45)),
+      FakeAnalysisCache(),
+    );
+    controller.addListener(() {
+      if (controller.scannedCount == 20) controller.stopScan();
+    });
 
-      await controller.scan(ScanScope.recent);
-      await controller.scan(ScanScope.all);
+    await controller.scan();
 
-      expect(DuplicatesController.recentScanLimit, 1200);
-      expect(library.loadLimits, [1200, null]);
-      expect(controller.scope, ScanScope.all);
-    },
-  );
+    expect(controller.phase, ScanPhase.done);
+    expect((controller.scannedCount, controller.totalCount), (20, 45));
+    expect(controller.groups.single.photos, hasLength(20));
+  });
 
+  test('dừng khi chưa xử lý ảnh nào thì về màn hình đầu', () async {
+    final controller = DuplicatesController(
+      FakePhotoLibrary(photos: similarPhotos(3)),
+      FakeAnalysisCache(),
+    );
+    final scan = controller.scan();
+    controller.stopScan();
+    await scan;
+    expect(controller.phase, ScanPhase.idle);
+  });
+
+  test('kéo ngưỡng liên tục thì dùng ngưỡng cuối, chưa cho xóa', () async {
+    final library = FakePhotoLibrary(photos: similarPhotos(3));
+    final controller = DuplicatesController(library, FakeAnalysisCache());
+    await controller.scan();
+
+    final changes = [controller.setThreshold(3), controller.setThreshold(12)];
+    expect(controller.busy, isTrue);
+    expect((await controller.deleteSelected()).result, DeleteResult.cancelled);
+    expect(library.trashRequests, isEmpty);
+
+    await Future.wait(changes);
+    expect(controller.busy, isFalse);
+    expect(controller.threshold, 12);
+    expect(controller.groups, hasLength(1));
+  });
   test('không có quyền thì không quét', () async {
     final controller = DuplicatesController(
       FakePhotoLibrary(access: PhotoAccess.denied, photos: similarPhotos(2)),
+      FakeAnalysisCache(),
     );
-    await controller.scan(ScanScope.recent);
+    await controller.scan();
     expect(controller.phase, ScanPhase.denied);
     expect(controller.groups, isEmpty);
   });
 
   test('xóa gom vào một lần xác nhận và giữ lại một tấm', () async {
     final library = FakePhotoLibrary(photos: similarPhotos(3));
-    final controller = DuplicatesController(library);
-    await controller.scan(ScanScope.recent);
+    final controller = DuplicatesController(library, FakeAnalysisCache());
+    await controller.scan();
 
     final outcome = await controller.deleteSelected();
     expect(outcome.result, DeleteResult.done);
@@ -104,8 +133,9 @@ void main() {
   test('người dùng hủy thì danh sách giữ nguyên', () async {
     final controller = DuplicatesController(
       FakePhotoLibrary(photos: similarPhotos(3), userConfirms: false),
+      FakeAnalysisCache(),
     );
-    await controller.scan(ScanScope.recent);
+    await controller.scan();
 
     expect((await controller.deleteSelected()).result, DeleteResult.cancelled);
     expect(controller.selectedPhotos, hasLength(2));
@@ -113,8 +143,8 @@ void main() {
 
   test('máy không có thùng rác thì không xóa gì', () async {
     final library = FakePhotoLibrary(photos: similarPhotos(3), hasTrash: false);
-    final controller = DuplicatesController(library);
-    await controller.scan(ScanScope.recent);
+    final controller = DuplicatesController(library, FakeAnalysisCache());
+    await controller.scan();
 
     expect(
       (await controller.deleteSelected()).result,
@@ -128,8 +158,8 @@ void main() {
       'chỉ xóa ảnh đang chọn trong nhóm đó, giữ lựa chọn ở nhóm khác',
       () async {
         final library = FakePhotoLibrary(photos: twoGroups());
-        final controller = DuplicatesController(library);
-        await controller.scan(ScanScope.recent);
+        final controller = DuplicatesController(library, FakeAnalysisCache());
+        await controller.scan();
         expect(controller.groups, hasLength(2));
         final [first, second] = controller.groups;
         controller.toggle(second, second.photos.last); // bỏ chọn b2
@@ -152,8 +182,8 @@ void main() {
         photos: twoGroups(),
         userConfirms: false,
       );
-      final controller = DuplicatesController(library);
-      await controller.scan(ScanScope.recent);
+      final controller = DuplicatesController(library, FakeAnalysisCache());
+      await controller.scan();
 
       final outcome = await controller.deleteGroup(controller.groups.first);
 
@@ -168,8 +198,8 @@ void main() {
         photos: twoGroups(),
         untrashableIds: {'a2'},
       );
-      final controller = DuplicatesController(library);
-      await controller.scan(ScanScope.recent);
+      final controller = DuplicatesController(library, FakeAnalysisCache());
+      await controller.scan();
 
       final outcome = await controller.deleteGroup(controller.groups.first);
 

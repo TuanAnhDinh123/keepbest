@@ -21,7 +21,7 @@
 - **Flutter** – một codebase cho cả Android và iOS.
 - **Ưu tiên Android trước**, sau đó chỉnh cho iOS.
 - Truy cập thư viện ảnh và xóa: package `photo_manager`.
-- Lưu cache kết quả (dấu vân tay ảnh, điểm độ nét): database cục bộ (`sqflite` hoặc `drift`).
+- Lưu cache kết quả (dấu vân tay ảnh, điểm độ nét): database cục bộ (`sqflite`).
 - Tính toán nặng chạy trong **isolate** để giao diện không bị giật.
 - Nén video: dùng bộ mã hóa có sẵn của hệ điều hành (Android: Media3 Transformer / MediaCodec; iOS: AVFoundation) qua plugin hoặc platform channel.
 
@@ -29,13 +29,13 @@
 
 ### Bản 1 – Ảnh trùng và gần giống (Android)
 
-> **Bản thử nghiệm (12/2026):** đã viết code, `flutter analyze` sạch, `flutter test` qua 39/39, build được APK debug. **Chưa thử trên điện thoại.** Chỉ tick một mục khi đã làm đủ và chạy được trên máy thật.
+> **Bản thử nghiệm (12/2026):** đã viết code, `flutter analyze` sạch, `flutter test` qua 58/58, build được APK debug. **Chưa thử trên điện thoại.** Chỉ tick một mục khi đã làm đủ và chạy được trên máy thật.
 
 - [ ] Xin quyền truy cập ảnh, xử lý cả trường hợp người dùng chỉ cho phép một phần ảnh. *(đã viết code, chờ thử)*
-- [ ] Quét thư viện ảnh, hiển thị tiến độ. *(đã viết code: trước khi quét hỏi "Quét hết" hoặc "1.200 ảnh gần nhất" – hằng số `DuplicatesController.recentScanLimit`; chờ thử)*
-- [ ] Tính dấu vân tay (dHash) cho mỗi ảnh, lưu cache. *(đã viết dHash; còn thiếu: cache)*
+- [ ] Quét thư viện ảnh, hiển thị tiến độ. *(đã viết code: luôn quét hết thư viện, đọc danh sách theo trang, có tiến độ "đã xử lý / tổng số" và nút dừng; chờ thử)*
+- [ ] Tính dấu vân tay (dHash) cho mỗi ảnh, lưu cache. *(đã viết dHash và cache, lưu kèm độ nét, độ sáng, dung lượng; chờ thử)*
 - [ ] So sánh, gom nhóm ảnh trùng hoặc gần giống. *(đã viết code, có thanh trượt ngưỡng 0–20, chờ thử)*
-- [ ] Chấm điểm và chọn sẵn tấm giữ lại trong mỗi nhóm. *(đã viết theo yêu thích → độ phân giải → dung lượng, có test cho 0/1/nhiều ảnh yêu thích; còn thiếu: độ nét)*
+- [ ] Chấm điểm và chọn sẵn tấm giữ lại trong mỗi nhóm. *(đã viết theo yêu thích → độ phân giải → dung lượng, có test cho 0/1/nhiều ảnh yêu thích; độ nét đã tính và lưu nhưng chưa dùng để chọn)*
 - [ ] Màn hình duyệt nhóm: xem ảnh to, đổi tấm giữ, bỏ chọn ảnh. *(đã viết: chạm ảnh để xem toàn màn hình, phóng to, vuốt so sánh trong nhóm, chọn giữ/xóa ngay khi xem; chọn xóa bằng ô tích ở góc ảnh; chờ thử)*
 - [ ] Nút "Xóa X ảnh, tiết kiệm Y MB" → hộp thoại xác nhận của hệ thống. *(đã viết code, chuyển vào thùng rác; có thêm nút xóa riêng cho từng nhóm; chờ thử)*
 
@@ -77,7 +77,8 @@
 ### 4.3. Tăng tốc và giảm nhầm
 - Sắp xếp ảnh theo **thời gian chụp**, chỉ so các ảnh nằm trong một cửa sổ thời gian (ví dụ 5 phút).
 - Riêng ảnh **trùng y hệt** (cùng dấu vân tay, cùng chiều rộng × cao, cùng dung lượng file) thì so trên toàn thư viện, bất kể thời gian (bắt được ảnh tải đi tải lại nhiều lần).
-- Lưu cache theo `asset id + thời gian sửa đổi`, lần quét sau chỉ xử lý ảnh mới.
+- Lưu cache theo `asset id + thời gian sửa đổi`, lần quét sau chỉ xử lý ảnh mới hoặc đã sửa.
+- Gom nhóm chạy trong isolate.
 
 ### 4.4. Gom nhóm
 - Dùng **Union-Find**: A giống B, B giống C → A, B, C chung một nhóm.
@@ -121,14 +122,19 @@ Chấm điểm mỗi ảnh trong nhóm, ưu tiên theo thứ tự:
 - Không có backend, xử lý hoàn toàn trên máy.
 - Xóa ảnh = chuyển vào thùng rác hệ thống (Android 11+). Bản thử nghiệm **không xóa** trên Android 10 trở xuống, vì ở đó ảnh sẽ mất vĩnh viễn.
 - "Trùng y hệt" phải cùng cả dung lượng file, để ảnh nền trơn hay ảnh tối (dấu vân tay dễ giống nhau) không bị gom nhầm trên toàn thư viện.
-- Phạm vi quét: người dùng chọn "Quét hết" hoặc "1.200 ảnh gần nhất" (mới nhất theo ngày tạo, Android là `DATE_ADDED`). Đóng hộp thoại thì không quét.
+- Phạm vi quét: luôn quét hết thư viện, không hỏi. Bấm dừng thì hiện kết quả của phần đã xử lý; lần sau quét tiếp phần còn lại.
+- Cache phân tích ảnh (12/2026): dùng `sqflite`, lưu dần mỗi đợt 20 ảnh.
+  - Đổi cách tính (hash, độ nét, độ sáng, kích thước thumbnail) thì **phải tăng `analysisVersion`** trong `lib/core/analysis/photo_analysis.dart` để ảnh được phân tích lại.
+  - Không lưu trạng thái yêu thích. Ảnh lỗi cũng không lưu, lần sau thử lại.
+  - Chỉ xóa mục cũ khi app có quyền xem toàn bộ ảnh, đã đọc đủ danh sách và danh sách không rỗng (`photo_manager` có thể trả về rỗng khi bộ nhớ tạm thời không đọc được).
+  - Tắt sao lưu Android (`allowBackup="false"`) để dữ liệu này không lên Google Drive.
+- Thumbnail để phân tích: 256 px (trước là 64 px), vì 64 px quá nhỏ để đo độ nét.
 - Sau khi xóa (theo nhóm hoặc xóa tất cả): **không quét hay gom nhóm lại**, chỉ bỏ những ảnh đã thực sự bị xóa; nhóm đã xóa hết ảnh được chọn thì bỏ khỏi danh sách. Kéo thanh ngưỡng sau đó sẽ gom lại từ đầu trên các ảnh còn lại.
 - Ảnh yêu thích: đọc từ `MediaStore.IS_FAVORITE`, chỉ có từ **Android 11** trở lên (Android 10 trở xuống luôn coi là "không yêu thích"). Chỉ thấy ảnh mà ứng dụng thư viện đã ghi trạng thái yêu thích vào MediaStore – cần thử với Google Photos / thư viện của hãng.
 - Xem ảnh to: tải bản giải mã từ ảnh gốc, cạnh dài tối đa 4096 px (không phải thumbnail nhỏ), để không tốn bộ nhớ với ảnh 48–200 MP.
 
 ## 8. Câu hỏi còn mở
 - Ngưỡng Hamming và cửa sổ thời gian tối ưu (cần thử trên ảnh thật).
-- Dùng `sqflite` hay `drift` cho cache.
 - Chọn plugin nén video cụ thể.
 - Mô hình thu phí (khi nào và giới hạn gì ở bản miễn phí).
 

@@ -1,0 +1,148 @@
+import 'package:keepbest/core/analysis/photo_analysis.dart';
+import 'package:keepbest/core/photo_info.dart';
+import 'package:sqflite/sqflite.dart';
+
+/// Kết quả phân tích của một ảnh, đủ để không phải đọc lại ảnh đó.
+typedef PhotoRecord = ({PhotoAnalysis analysis, int fileSize});
+
+/// Nơi nhớ kết quả phân tích giữa các lần quét.
+///
+/// Không lưu trạng thái yêu thích: trạng thái này luôn đọc mới từ thư viện.
+abstract interface class AnalysisCache {
+  /// Kết quả còn dùng được của các ảnh trong [photos], theo id. Ảnh mới, ảnh đã
+  /// sửa hoặc kết quả từ phiên bản thuật toán khác thì không có trong map.
+  Future<Map<String, PhotoRecord>> find(List<PhotoInfo> photos);
+
+  Future<void> save(Map<PhotoInfo, PhotoRecord> records);
+
+  /// Xóa kết quả của những ảnh không nằm trong [libraryIds].
+  Future<void> removeMissing(Set<String> libraryIds);
+}
+
+class SqliteAnalysisCache implements AnalysisCache {
+  SqliteAnalysisCache({
+    this.factory,
+    this.path = 'photo_analysis.db',
+    this.version = analysisVersion,
+  });
+
+  static const _table = 'photo_analysis';
+
+  /// SQLite giới hạn số tham số trong một câu lệnh, nên đọc theo từng phần.
+  static const _chunkSize = 500;
+
+  /// Để `null` thì dùng SQLite của điện thoại; test truyền bản chạy trên PC.
+  final DatabaseFactory? factory;
+  final String path;
+  final int version;
+
+  Future<Database>? _database;
+
+  Future<Database> _open() async {
+    try {
+      return await (_database ??= (factory ?? databaseFactory).openDatabase(
+        path,
+        options: OpenDatabaseOptions(
+          version: 1,
+          onCreate: (db, _) => db.execute('''
+            CREATE TABLE $_table (
+              id TEXT PRIMARY KEY,
+              modified_at INTEGER NOT NULL,
+              version INTEGER NOT NULL,
+              hash INTEGER NOT NULL,
+              sharpness REAL NOT NULL,
+              brightness REAL NOT NULL,
+              file_size INTEGER NOT NULL
+            )
+          '''),
+        ),
+      ));
+    } catch (_) {
+      _database = null; // lần sau thử mở lại
+      rethrow;
+    }
+  }
+
+  @override
+  Future<Map<String, PhotoRecord>> find(List<PhotoInfo> photos) async {
+    final db = await _open();
+    final found = <String, PhotoRecord>{};
+    for (var start = 0; start < photos.length; start += _chunkSize) {
+      final modifiedAt = {
+        for (final photo in photos.skip(start).take(_chunkSize))
+          photo.id: photo.modifiedAt,
+      };
+      final rows = await db.query(
+        _table,
+        where:
+            'version = ? AND id IN '
+            '(${List.filled(modifiedAt.length, '?').join(',')})',
+        whereArgs: [version, ...modifiedAt.keys],
+      );
+      for (final row in rows) {
+        final id = row['id'] as String;
+        if (row['modified_at'] != modifiedAt[id]) continue;
+        found[id] = (
+          analysis: PhotoAnalysis(
+            hash: row['hash'] as int,
+            sharpness: (row['sharpness'] as num).toDouble(),
+            brightness: (row['brightness'] as num).toDouble(),
+          ),
+          fileSize: row['file_size'] as int,
+        );
+      }
+    }
+    return found;
+  }
+
+  @override
+  Future<void> save(Map<PhotoInfo, PhotoRecord> records) async {
+    if (records.isEmpty) return;
+    final batch = (await _open()).batch();
+    records.forEach((photo, record) {
+      batch.insert(_table, {
+        'id': photo.id,
+        'modified_at': photo.modifiedAt,
+        'version': version,
+        'hash': record.analysis.hash,
+        'sharpness': record.analysis.sharpness,
+        'brightness': record.analysis.brightness,
+        'file_size': record.fileSize,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    });
+    await batch.commit(noResult: true);
+  }
+
+  @override
+  Future<void> removeMissing(Set<String> libraryIds) async {
+    final db = await _open();
+    var lastId = '';
+    while (true) {
+      final rows = await db.query(
+        _table,
+        columns: ['id'],
+        where: 'id > ?',
+        whereArgs: [lastId],
+        orderBy: 'id',
+        limit: _chunkSize,
+      );
+      if (rows.isEmpty) return;
+      final ids = [for (final row in rows) row['id'] as String];
+      lastId = ids.last;
+
+      final missing = ids.where((id) => !libraryIds.contains(id)).toList();
+      if (missing.isEmpty) continue;
+      await db.delete(
+        _table,
+        where: 'id IN (${List.filled(missing.length, '?').join(',')})',
+        whereArgs: missing,
+      );
+    }
+  }
+
+  Future<void> close() async {
+    final database = _database;
+    _database = null;
+    await (await database)?.close();
+  }
+}
