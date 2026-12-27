@@ -10,11 +10,15 @@ import 'package:keepbest/ui/strings.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fake_photo_library.dart';
+import 'fake_video_library.dart';
 
 Widget keepbestApp(FakePhotoLibrary library) => KeepbestApp(
   library: library,
   cache: FakeAnalysisCache(),
   resolvedStore: FakeResolvedStore(),
+  videoLibrary: FakeVideoLibrary(),
+  videoCache: FakeVideoCache(),
+  keptVideoStore: FakeKeptVideoStore(),
 );
 
 /// Ba ảnh giống nhau: ảnh đầu tiên là tấm giữ, hai ảnh sau được chọn sẵn để xóa.
@@ -60,6 +64,12 @@ Future<void> waitForScan(WidgetTester tester) async {
 
 Finder tile(int index) => find.byType(PhotoTile).at(index);
 
+/// Cuộn trang kết quả để các ảnh trong nhóm nằm trong màn hình.
+Future<void> scrollToGroup(WidgetTester tester) async {
+  await tester.drag(find.byType(CustomScrollView), const Offset(0, -250));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('bị từ chối quyền thì hiện hướng dẫn mở Cài đặt', (tester) async {
     await tester.pumpWidget(
@@ -103,6 +113,7 @@ void main() {
       keepbestApp(FakePhotoLibrary(photos: threeSimilar())),
     );
     await scanLibrary(tester);
+    await scrollToGroup(tester);
     expect(find.text(Strings.deleteGroupButton(2)), findsOneWidget);
 
     await tester.tap(tile(1));
@@ -333,10 +344,20 @@ void main() {
         library: FakePhotoLibrary(photos: threeSimilar()),
         cache: FakeAnalysisCache(),
         resolvedStore: store,
+        videoLibrary: FakeVideoLibrary(),
+        videoCache: FakeVideoCache(),
+        keptVideoStore: FakeKeptVideoStore(),
       ),
     );
     await scanLibrary(tester);
 
+    expect(tester.takeException(), isNull);
+    // Màn hình hẹp nên phần đầu trang cao, phải cuộn mới tới ảnh.
+    await tester.scrollUntilVisible(
+      find.text(Strings.keptBefore),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(tester.takeException(), isNull);
     expect(find.text(Strings.keptBefore), findsOneWidget);
     expect(find.text(Strings.newPhoto), findsNWidgets(2));

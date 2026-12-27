@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:keepbest/data/photo_library.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Thumbnail của một ảnh. Ảnh không còn trên máy thì hiện biểu tượng ảnh hỏng.
+/// Thumbnail của một ảnh hoặc clip. Ảnh không còn trên máy thì hiện biểu tượng ảnh hỏng.
 class PhotoThumbnail extends StatefulWidget {
   const PhotoThumbnail({
     super.key,
@@ -11,7 +11,7 @@ class PhotoThumbnail extends StatefulWidget {
     required this.photoId,
   });
 
-  final PhotoLibrary library;
+  final ThumbnailSource library;
   final String photoId;
 
   @override

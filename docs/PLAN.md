@@ -29,7 +29,7 @@
 
 ### Bản 1 – Ảnh trùng và gần giống (Android)
 
-> **Bản thử nghiệm (12/2026):** đã viết code, `flutter analyze` sạch, `flutter test` qua 100/100 (gồm cả mục “Dọn ảnh linh tinh” của Bản 2). Đã build được APK debug trước khi thêm mục “Đã xử lý”, chưa build lại sau đó. **Chưa thử trên điện thoại.** Chỉ tick một mục khi đã làm đủ và chạy được trên máy thật.
+> **Bản thử nghiệm (12/2026):** đã viết code, `flutter analyze` sạch, `flutter test` qua 125/125 (gồm cả mục “Dọn ảnh linh tinh” của Bản 2 và mục “Clip” của Bản 3). Đã build được APK debug sau khi thêm mục “Clip”. **Chưa thử trên điện thoại.** Chỉ tick một mục khi đã làm đủ và chạy được trên máy thật.
 
 - [ ] Xin quyền truy cập ảnh, xử lý cả trường hợp người dùng chỉ cho phép một phần ảnh. *(đã viết code, chờ thử)*
 - [ ] Quét thư viện ảnh, hiển thị tiến độ. *(đã viết code: luôn quét hết thư viện, đọc danh sách theo trang, có tiến độ "đã xử lý / tổng số" và nút dừng; chờ thử)*
@@ -47,7 +47,8 @@
 - [ ] Màn hình chính: "Bạn có thể giải phóng ~X GB", chia theo từng loại.
 
 ### Bản 3 – Nén ảnh và video
-- [ ] Liệt kê video và ảnh nặng nhất.
+- [ ] Liệt kê video và ảnh nặng nhất. *(đã viết phần clip: mục “Clip” xếp theo dung lượng, xem trước, chọn xóa; chờ thử trên máy thật; chưa làm phần ảnh nặng nhất)*
+- [ ] Gợi ý clip nên xóa: trùng y hệt và quá ngắn (dưới 3 giây). *(đã viết code và test, chờ thử trên máy thật)*
 - [ ] Chọn mức nén, xem trước dung lượng sau nén.
 - [ ] Nén → lưu bản mới (giữ ngày chụp, vị trí) → xóa bản gốc sau khi người dùng xác nhận.
 
@@ -146,6 +147,15 @@ Chấm điểm mỗi ảnh trong nhóm, ưu tiên theo thứ tự:
   - Mờ: lấy độ nét của vùng 32 px nét nhất, đo ở cỡ cạnh ngắn 256 px; bỏ qua ảnh trơn và ảnh gốc nhỏ. Thumbnail có cạnh ngắn dưới 256 px thì không đo, cần kiểm tra lại khi làm iOS.
   - Quá tối: độ sáng trung bình thấp **và** vùng sáng nhất cũng tối.
   - Ảnh lẻ đã giữ lưu ở bảng `kept_singles` trong `resolved_groups.db`, xem và bỏ ở mục “Đã xử lý” → “Ảnh lẻ đã giữ”. Ảnh này vào nhóm trùng thì không bị chọn sẵn để xóa; khi nhóm đó xử lý xong thì quyết định chuyển sang nhóm.
+- Mục “Clip” (12/2026):
+  - Package: `video_player` (phát xem trước) và `crypto` (SHA-256). Chỉ dùng với file trên máy.
+  - Quyền ảnh và video được xin trong **cùng một lần hỏi**, sau đó xét riêng từng loại: không có quyền video thì chỉ phần Clip không dùng được.
+  - Clip trùng y hệt: chỉ đọc nội dung những clip cùng dung lượng và thời lượng, so SHA-256 của toàn bộ file. Đọc từng phần trong isolate, dừng được giữa chừng. Đang so thì khóa nút xóa và giữ, vì chưa đủ thông tin để cảnh báo xóa hết mọi bản.
+  - Clip quá ngắn: hằng số `shortVideoLimit` trong `lib/core/videos/video_suggestions.dart`. Không rõ thời lượng thì bỏ qua.
+  - Không chọn sẵn. Clip yêu thích và clip đã giữ không được gợi ý, nhưng vẫn nằm trong danh sách theo dung lượng (có ghi nhãn) và vẫn được tính khi cảnh báo xóa hết mọi bản.
+  - Dung lượng và hash lưu ở bảng `video_analysis` trong `photo_analysis.db`; clip đã giữ lưu ở bảng `kept_videos` trong `resolved_groups.db`. Nâng cấp không làm mất dữ liệu ảnh.
+  - Clip chỉ có trên đám mây: không đọc, không tải, ghi “chưa kiểm tra được”. Trên Android, clip chỉ nằm trên Google Photos không có trong thư viện của máy nên app không thấy.
+  - Android 10: không so clip trùng, vì phải chép cả clip vào bộ nhớ app mới đọc được.
 - Ảnh yêu thích: đọc từ `MediaStore.IS_FAVORITE`, chỉ có từ **Android 11** trở lên (Android 10 trở xuống luôn coi là "không yêu thích"). Chỉ thấy ảnh mà ứng dụng thư viện đã ghi trạng thái yêu thích vào MediaStore – cần thử với Google Photos / thư viện của hãng.
 - Xem ảnh to: tải bản giải mã từ ảnh gốc, cạnh dài tối đa 4096 px (không phải thumbnail nhỏ), để không tốn bộ nhớ với ảnh 48–200 MP.
 

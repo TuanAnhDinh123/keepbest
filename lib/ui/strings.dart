@@ -146,6 +146,101 @@ abstract final class Strings {
       'vì máy cũ hơn không có thùng rác để khôi phục.';
   static const deleteFailed = 'Không chuyển được ảnh vào thùng rác.';
 
+  static const videosTitle = 'Clip';
+  static const videosEntryHint = 'Clip nặng nhất, clip trùng và clip quá ngắn';
+  static const openVideos = 'Xem clip theo dung lượng';
+  static const videosBySize = 'Nặng nhất';
+  static const videosDuplicate = 'Trùng y hệt';
+  static const videosShort = 'Quá ngắn';
+  static const videosKept = 'Đã giữ';
+  static const videosDenied =
+      'Bạn chưa cho phép xem clip nên phần này chưa dùng được, phần ảnh vẫn '
+      'chạy bình thường. Muốn dùng thì mở Cài đặt, vào mục Quyền và cho phép '
+      'truy cập ảnh và video.';
+  static const videosLimited = 'Bạn chỉ cho phép xem một phần clip.';
+  static const videosFailed = 'Có lỗi khi đọc danh sách clip.';
+  static const retry = 'Thử lại';
+  static const videosHint =
+      'Chạm vào clip để xem trước, chạm ô vuông để chọn. App không chọn sẵn '
+      'clip nào.';
+  static const videosTrashNote =
+      'Clip đã xóa có thể còn trong thùng rác của máy và vẫn chiếm chỗ cho tới '
+      'khi bạn dọn thùng rác.';
+  static const videosEmpty = 'Không có clip nào.';
+  static const videosNoDuplicates = 'Không tìm thấy clip trùng y hệt nào.';
+  static const videosNoShort = 'Không có clip nào quá ngắn.';
+  static const videosNoKept = 'Bạn chưa chọn giữ clip nào.';
+  static String videosShortHint(int seconds) =>
+      'Clip ngắn hơn $seconds giây. Không gồm clip yêu thích và clip bạn đã giữ.';
+  static const videosKeptHint =
+      'Các clip này không được gợi ý xóa nữa. Bỏ quyết định giữ thì clip có thể '
+      'được gợi ý lại, không có clip nào bị xóa.';
+  static String checkingDuplicates(int done, int total) =>
+      'Đang so clip trùng: ${number(done)}/${number(total)} clip';
+  static String uncheckedVideos(int count) =>
+      '${videoCount(count)} chưa kiểm tra trùng được.';
+  static const keptVideosLoadFailed =
+      'Không đọc được danh sách clip đã giữ, clip cũ có thể hiện lại.';
+  static const videoInCloud = 'Chỉ có trên đám mây – chưa kiểm tra được';
+  static const videoUnchecked = 'Chưa kiểm tra trùng được';
+  static const videoCloudNoPreview =
+      'Clip này chỉ có trên đám mây. App không tự tải về nên chưa xem được.';
+  static const videoPlayFailed = 'Không phát được clip này.';
+  static const play = 'Phát';
+  static const pause = 'Tạm dừng';
+  static const selectVideo = 'Chọn clip này';
+  static String duplicateTitle(int copies, int bytesEach) =>
+      '${number(copies)} bản giống hệt · mỗi bản ${fileSize(bytesEach)}';
+  static String protectedCopies(int count) =>
+      'Còn ${number(count)} bản khác không gợi ý xóa vì là yêu thích hoặc bạn '
+      'đã giữ.';
+  static const allCopiesSelected = 'Bạn đang chọn xóa hết mọi bản';
+  static const deleteCopiesTitle = 'Xóa hết mọi bản?';
+  static String deleteCopiesWarning(int groups, int favorites) => [
+    groups == 1
+        ? 'Bạn đang chọn mọi bản của một clip trùng. Xóa xong sẽ không còn bản '
+              'nào.'
+        : 'Có ${number(groups)} clip trùng mà bạn đang chọn mọi bản. Xóa xong '
+              'sẽ không còn bản nào của các clip đó.',
+    if (favorites > 0) 'Trong đó có ${number(favorites)} clip yêu thích.',
+  ].join('\n\n');
+  static String videoCount(int count) => '${number(count)} clip';
+  static const noVideoSelected = 'Chưa chọn clip nào';
+  static String videosSelected(int count, int bytes) =>
+      'Đã chọn ${videoCount(count)} · ${fileSize(bytes)}';
+  static String videosKeptDone(int count) =>
+      'Đã giữ ${videoCount(count)}, lần sau không gợi ý nữa.';
+  static const forgetKeptVideo = 'Bỏ giữ';
+  static String videosDeleted(int count, int bytes) =>
+      'Đã chuyển ${videoCount(count)} (${fileSize(bytes)}) vào thùng rác. '
+      'Clip vẫn chiếm chỗ cho tới khi thùng rác được dọn.';
+  static String videosDeletedPartly(int deleted, int failed) =>
+      'Đã chuyển ${videoCount(deleted)} vào thùng rác, '
+      '${videoCount(failed)} không xóa được.';
+  static const videosDeleteCancelled = 'Đã hủy, không có clip nào bị xóa.';
+  static const videosDeleteFailed = 'Không chuyển được clip vào thùng rác.';
+
+  /// Thời lượng clip: 75 giây → "1:15", 1 giờ → "1:00:00".
+  static String videoDuration(Duration? value) {
+    if (value == null) return 'Không rõ thời lượng';
+    if (value < const Duration(seconds: 1)) return 'Dưới 1 giây';
+    String two(int number) => number.toString().padLeft(2, '0');
+    final minutes = value.inMinutes % 60;
+    final seconds = two(value.inSeconds % 60);
+    return value.inHours > 0
+        ? '${value.inHours}:${two(minutes)}:$seconds'
+        : '$minutes:$seconds';
+  }
+
+  /// Dung lượng một file, tự đổi sang GB khi lớn.
+  static String fileSize(int bytes) {
+    if (bytes <= 0) return 'Không rõ dung lượng';
+    const gigabyte = 1024 * 1024 * 1024;
+    return bytes < gigabyte
+        ? '${megabytes(bytes)} MB'
+        : '${(bytes / gigabyte).toStringAsFixed(2).replaceAll('.', ',')} GB';
+  }
+
   /// Số có dấu chấm ngăn cách hàng nghìn: 1200 → "1.200".
   static String number(int value) => value.toString().replaceAllMapped(
     RegExp(r'\B(?=(\d{3})+(?!\d))'),

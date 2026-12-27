@@ -10,11 +10,36 @@ import 'package:photo_manager/photo_manager.dart';
 
 enum PhotoAccess { denied, limited, full }
 
+/// Nơi lấy thumbnail để hiển thị, dùng chung cho ảnh và clip.
+abstract interface class ThumbnailSource {
+  /// Thumbnail dạng JPEG.
+  Future<Uint8List?> loadThumbnail(String id);
+}
+
+/// Xin quyền xem ảnh và clip trong cùng một lần hỏi, rồi trả về quyền của riêng
+/// [type]. Nhờ vậy không có quyền xem clip thì phần ảnh vẫn dùng được.
+Future<PhotoAccess> requestMediaAccess(RequestType type) async {
+  PermissionRequestOption option(RequestType type) => PermissionRequestOption(
+    androidPermission: AndroidPermission(type: type, mediaLocation: false),
+  );
+  await PhotoManager.requestPermissionExtend(
+    requestOption: option(RequestType.common),
+  );
+  final state = await PhotoManager.getPermissionState(
+    requestOption: option(type),
+  );
+  return switch (state) {
+    PermissionState.authorized => PhotoAccess.full,
+    PermissionState.limited => PhotoAccess.limited,
+    _ => PhotoAccess.denied,
+  };
+}
+
 /// Cổng truy cập thư viện ảnh của điện thoại.
-abstract interface class PhotoLibrary {
+abstract interface class PhotoLibrary implements ThumbnailSource {
   Future<PhotoAccess> requestAccess();
 
-  /// Mở bảng chọn thêm ảnh khi người dùng chỉ cho phép một phần ảnh.
+  /// Mở bảng chọn thêm ảnh và clip khi người dùng chỉ cho phép một phần ảnh.
   Future<void> chooseMorePhotos();
 
   Future<void> openSettings();
@@ -31,9 +56,6 @@ abstract interface class PhotoLibrary {
   /// Pixel của thumbnail nhỏ, dùng để phân tích ảnh. Đổi kích thước thumbnail
   /// thì phải tăng `analysisVersion`.
   Future<RgbaImage?> loadSmallPixels(String id);
-
-  /// Thumbnail dạng JPEG để hiển thị.
-  Future<Uint8List?> loadThumbnail(String id);
 
   /// Ảnh độ phân giải cao để xem toàn màn hình và phóng to.
   Future<Uint8List?> loadFullImage(String id);
@@ -68,25 +90,11 @@ class DevicePhotoLibrary implements PhotoLibrary {
       AssetEntity(id: id, typeInt: AssetType.image.index, width: 0, height: 0);
 
   @override
-  Future<PhotoAccess> requestAccess() async {
-    final state = await PhotoManager.requestPermissionExtend(
-      requestOption: const PermissionRequestOption(
-        androidPermission: AndroidPermission(
-          type: RequestType.image,
-          mediaLocation: false,
-        ),
-      ),
-    );
-    return switch (state) {
-      PermissionState.authorized => PhotoAccess.full,
-      PermissionState.limited => PhotoAccess.limited,
-      _ => PhotoAccess.denied,
-    };
-  }
+  Future<PhotoAccess> requestAccess() => requestMediaAccess(RequestType.image);
 
   @override
   Future<void> chooseMorePhotos() =>
-      PhotoManager.presentLimited(type: RequestType.image);
+      PhotoManager.presentLimited(type: RequestType.common);
 
   @override
   Future<void> openSettings() => PhotoManager.openSetting();

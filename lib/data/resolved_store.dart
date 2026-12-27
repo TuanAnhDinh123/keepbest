@@ -23,12 +23,22 @@ abstract interface class ResolvedStore {
   Future<void> removeKeptSingles(Set<String> photoIds);
 }
 
-class SqliteResolvedStore implements ResolvedStore {
+/// Nơi lưu bền các clip người dùng đã quyết định giữ.
+abstract interface class KeptVideoStore {
+  Future<Set<String>> loadKeptVideos();
+
+  Future<void> keepVideos(Set<String> videoIds);
+
+  Future<void> removeKeptVideos(Set<String> videoIds);
+}
+
+class SqliteResolvedStore implements ResolvedStore, KeptVideoStore {
   SqliteResolvedStore({this.factory, this.path = 'resolved_groups.db'});
 
   static const _groups = 'resolved_groups';
   static const _photos = 'kept_photos';
   static const _singles = 'kept_singles';
+  static const _videos = 'kept_videos';
 
   /// Để `null` thì dùng SQLite của điện thoại; test truyền bản chạy trên PC.
   final DatabaseFactory? factory;
@@ -41,7 +51,7 @@ class SqliteResolvedStore implements ResolvedStore {
       return await (_database ??= (factory ?? databaseFactory).openDatabase(
         path,
         options: OpenDatabaseOptions(
-          version: 2,
+          version: 3,
           onCreate: (db, _) async {
             await db.execute('''
               CREATE TABLE $_groups (
@@ -60,9 +70,13 @@ class SqliteResolvedStore implements ResolvedStore {
               'CREATE INDEX kept_photos_group ON $_photos (group_id)',
             );
             await _createSingles(db);
+            await _createVideos(db);
           },
           // Chỉ thêm bảng mới, các nhóm đã xử lý phải còn nguyên.
-          onUpgrade: (db, _, _) => _createSingles(db),
+          onUpgrade: (db, oldVersion, _) async {
+            if (oldVersion < 2) await _createSingles(db);
+            await _createVideos(db);
+          },
         ),
       ));
     } catch (_) {
@@ -73,6 +87,10 @@ class SqliteResolvedStore implements ResolvedStore {
 
   static Future<void> _createSingles(Database db) => db.execute(
     'CREATE TABLE $_singles (photo_id TEXT PRIMARY KEY, kept_at INTEGER NOT NULL)',
+  );
+
+  static Future<void> _createVideos(Database db) => db.execute(
+    'CREATE TABLE $_videos (video_id TEXT PRIMARY KEY, kept_at INTEGER NOT NULL)',
   );
 
   @override
@@ -174,6 +192,34 @@ class SqliteResolvedStore implements ResolvedStore {
     final batch = (await _open()).batch();
     for (final id in photoIds) {
       batch.delete(_singles, where: 'photo_id = ?', whereArgs: [id]);
+    }
+    await batch.commit(noResult: true);
+  }
+
+  @override
+  Future<Set<String>> loadKeptVideos() async => {
+    for (final row in await (await _open()).query(_videos))
+      row['video_id'] as String,
+  };
+
+  @override
+  Future<void> keepVideos(Set<String> videoIds) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final batch = (await _open()).batch();
+    for (final id in videoIds) {
+      batch.insert(_videos, {
+        'video_id': id,
+        'kept_at': now,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    }
+    await batch.commit(noResult: true);
+  }
+
+  @override
+  Future<void> removeKeptVideos(Set<String> videoIds) async {
+    final batch = (await _open()).batch();
+    for (final id in videoIds) {
+      batch.delete(_videos, where: 'video_id = ?', whereArgs: [id]);
     }
     await batch.commit(noResult: true);
   }

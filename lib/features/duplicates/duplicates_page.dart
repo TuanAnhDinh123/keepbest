@@ -20,11 +20,15 @@ class DuplicatesPage extends StatefulWidget {
     required this.library,
     required this.cache,
     required this.resolvedStore,
+    required this.buildVideosPage,
   });
 
   final PhotoLibrary library;
   final AnalysisCache cache;
   final ResolvedStore resolvedStore;
+
+  /// Màn hình “Clip”, tách riêng để phần ảnh không phụ thuộc vào phần clip.
+  final WidgetBuilder buildVideosPage;
 
   @override
   State<DuplicatesPage> createState() => _DuplicatesPageState();
@@ -91,6 +95,11 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
             JunkPage(controller: _controller, library: widget.library),
       ),
     );
+  }
+
+  void _openVideos() {
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: widget.buildVideosPage));
   }
 
   void _showMessage(String message) {
@@ -211,6 +220,12 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
               icon: const Icon(Icons.search),
               label: const Text(Strings.scan),
             ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _openVideos,
+              icon: const Icon(Icons.movie_outlined),
+              label: const Text(Strings.openVideos),
+            ),
             if (showSettings)
               TextButton(
                 onPressed: widget.library.openSettings,
@@ -252,12 +267,61 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
     );
   }
 
+  /// Phần đầu trang cuộn cùng danh sách, để màn hình nhỏ vẫn đủ chỗ xem ảnh.
   Widget _buildResults() {
+    final groups = _controller.groups;
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(child: _buildHeader()),
+        if (groups.isEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Text(
+                  _controller.resolvedGroups.isEmpty
+                      ? Strings.noGroups
+                      : Strings.noGroupsLeft,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+          )
+        else
+          SliverPadding(
+            padding: const EdgeInsets.all(12),
+            sliver: SliverList.builder(
+              itemCount: groups.length,
+              itemBuilder: (context, index) =>
+                  _buildGroup(index + 1, groups[index]),
+              // Khi một nhóm bị bỏ khỏi danh sách, các nhóm còn lại giữ
+              // nguyên trạng thái (không tải lại thumbnail).
+              findChildIndexCallback: (key) {
+                final index = groups.indexWhere(
+                  (group) => _groupKey(group) == key,
+                );
+                return index < 0 ? null : index;
+              },
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildHeader() {
     final groups = _controller.groups;
     return Column(
       children: [
         if (_controller.limitedAccess) _buildLimitedAccessNotice(),
         _buildJunkEntry(),
+        ListTile(
+          leading: const Icon(Icons.movie_outlined),
+          title: const Text(Strings.videosTitle),
+          subtitle: const Text(Strings.videosEntryHint),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: _openVideos,
+        ),
         _buildThresholdSlider(),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -277,34 +341,6 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall,
           ),
-        ),
-        Expanded(
-          child: groups.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Text(
-                      _controller.resolvedGroups.isEmpty
-                          ? Strings.noGroups
-                          : Strings.noGroupsLeft,
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.all(12),
-                  itemCount: groups.length,
-                  itemBuilder: (context, index) =>
-                      _buildGroup(index + 1, groups[index]),
-                  // Khi một nhóm bị bỏ khỏi danh sách, các nhóm còn lại giữ
-                  // nguyên trạng thái (không tải lại thumbnail).
-                  findChildIndexCallback: (key) {
-                    final index = groups.indexWhere(
-                      (group) => _groupKey(group) == key,
-                    );
-                    return index < 0 ? null : index;
-                  },
-                ),
         ),
       ],
     );
