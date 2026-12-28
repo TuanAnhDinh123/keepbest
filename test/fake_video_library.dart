@@ -69,6 +69,9 @@ class FakeVideoLibrary implements VideoLibrary {
   Future<Uri?> playableUri(String id) async => null;
 
   @override
+  void releasePlayable(String id) {}
+
+  @override
   Future<Uint8List?> loadThumbnail(String id) async => null;
 
   @override

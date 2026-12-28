@@ -1,6 +1,16 @@
+import 'package:flutter/foundation.dart';
+
 /// Toàn bộ chữ trên giao diện, gom một chỗ để sau này dễ thêm tiếng Anh.
 abstract final class Strings {
   static const appName = 'Keepbest';
+
+  static bool get _isIOS => defaultTargetPlatform == TargetPlatform.iOS;
+
+  /// Nơi chứa ảnh và clip đã xóa, còn khôi phục được.
+  static String get _trash => _isIOS ? 'album “Đã xóa gần đây”' : 'thùng rác';
+
+  /// Mục cấp quyền xem ảnh và clip trong Cài đặt.
+  static String get _accessSetting => _isIOS ? 'mục Ảnh' : 'mục Quyền';
 
   static const scan = 'Quét';
   static const rescan = 'Quét lại';
@@ -17,9 +27,9 @@ abstract final class Strings {
       'Đã dừng ở ${number(done)}/${number(total)} ảnh. '
       'Bấm “Quét lại” để quét tiếp phần còn lại.';
 
-  static const accessDenied =
+  static String get accessDenied =>
       'Keepbest cần quyền xem ảnh để tìm ảnh trùng. '
-      'Hãy mở Cài đặt, vào mục Quyền và cho phép truy cập ảnh.';
+      'Hãy mở Cài đặt, vào $_accessSetting và cho phép truy cập ảnh.';
   static const openSettings = 'Mở Cài đặt';
   static const limitedAccess = 'Bạn chỉ cho phép xem một phần ảnh.';
   static const chooseMore = 'Chọn thêm';
@@ -136,15 +146,15 @@ abstract final class Strings {
       'Xóa $count ảnh (${megabytes(bytes)} MB)';
   static const nothingSelected = 'Chưa chọn ảnh nào để xóa';
   static String deleted(int count, int bytes) =>
-      'Đã chuyển $count ảnh (${megabytes(bytes)} MB) vào thùng rác. '
-      'Dung lượng được giải phóng khi thùng rác được dọn.';
+      'Đã chuyển $count ảnh (${megabytes(bytes)} MB) vào $_trash. '
+      'Dung lượng được giải phóng khi $_trash được dọn.';
   static String deletedPartly(int deleted, int failed) =>
-      'Đã chuyển $deleted ảnh vào thùng rác, $failed ảnh không xóa được.';
+      'Đã chuyển $deleted ảnh vào $_trash, $failed ảnh không xóa được.';
   static const deleteCancelled = 'Đã hủy, không có ảnh nào bị xóa.';
   static const deleteUnsupported =
       'Bản thử nghiệm chỉ xóa được trên Android 11 trở lên, '
       'vì máy cũ hơn không có thùng rác để khôi phục.';
-  static const deleteFailed = 'Không chuyển được ảnh vào thùng rác.';
+  static String get deleteFailed => 'Không chuyển được ảnh vào $_trash.';
 
   static const videosTitle = 'Clip';
   static const videosEntryHint = 'Clip nặng nhất, clip trùng và clip quá ngắn';
@@ -153,9 +163,9 @@ abstract final class Strings {
   static const videosDuplicate = 'Trùng y hệt';
   static const videosShort = 'Quá ngắn';
   static const videosKept = 'Đã giữ';
-  static const videosDenied =
+  static String get videosDenied =>
       'Bạn chưa cho phép xem clip nên phần này chưa dùng được, phần ảnh vẫn '
-      'chạy bình thường. Muốn dùng thì mở Cài đặt, vào mục Quyền và cho phép '
+      'chạy bình thường. Muốn dùng thì mở Cài đặt, vào $_accessSetting và cho phép '
       'truy cập ảnh và video.';
   static const videosLimited = 'Bạn chỉ cho phép xem một phần clip.';
   static const videosFailed = 'Có lỗi khi đọc danh sách clip.';
@@ -163,9 +173,9 @@ abstract final class Strings {
   static const videosHint =
       'Chạm vào clip để xem trước, chạm ô vuông để chọn. App không chọn sẵn '
       'clip nào.';
-  static const videosTrashNote =
-      'Clip đã xóa có thể còn trong thùng rác của máy và vẫn chiếm chỗ cho tới '
-      'khi bạn dọn thùng rác.';
+  static String get videosTrashNote =>
+      'Clip đã xóa có thể còn trong $_trash của máy và vẫn chiếm chỗ cho tới '
+      'khi bạn dọn $_trash.';
   static const videosEmpty = 'Không có clip nào.';
   static const videosNoDuplicates = 'Không tìm thấy clip trùng y hệt nào.';
   static const videosNoShort = 'Không có clip nào quá ngắn.';
@@ -212,13 +222,13 @@ abstract final class Strings {
       'Đã giữ ${videoCount(count)}, lần sau không gợi ý nữa.';
   static const forgetKeptVideo = 'Bỏ giữ';
   static String videosDeleted(int count, int bytes) =>
-      'Đã chuyển ${videoCount(count)} (${fileSize(bytes)}) vào thùng rác. '
-      'Clip vẫn chiếm chỗ cho tới khi thùng rác được dọn.';
+      'Đã chuyển ${videoCount(count)} (${fileSize(bytes)}) vào $_trash. '
+      'Clip vẫn chiếm chỗ cho tới khi $_trash được dọn.';
   static String videosDeletedPartly(int deleted, int failed) =>
-      'Đã chuyển ${videoCount(deleted)} vào thùng rác, '
+      'Đã chuyển ${videoCount(deleted)} vào $_trash, '
       '${videoCount(failed)} không xóa được.';
   static const videosDeleteCancelled = 'Đã hủy, không có clip nào bị xóa.';
-  static const videosDeleteFailed = 'Không chuyển được clip vào thùng rác.';
+  static String get videosDeleteFailed => 'Không chuyển được clip vào $_trash.';
 
   /// Thời lượng clip: 75 giây → "1:15", 1 giờ → "1:00:00".
   static String videoDuration(Duration? value) {

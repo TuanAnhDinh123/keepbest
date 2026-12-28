@@ -1,9 +1,10 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:keepbest/core/videos/video_info.dart';
 import 'package:keepbest/data/file_hasher.dart';
 import 'package:keepbest/data/photo_library.dart';
+import 'package:keepbest/data/temp_copies.dart';
+import 'package:flutter/foundation.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 /// Cổng truy cập các clip trong thư viện của điện thoại.
@@ -29,9 +30,13 @@ abstract interface class VideoLibrary implements ThumbnailSource {
   Future<String?> hashVideo(String id, {Future<void>? cancelled});
 
   /// Địa chỉ của clip trên máy để phát xem trước, `null` nếu không có.
+  /// Khác `null` thì phải gọi [releasePlayable] khi xem xong.
   Future<Uri?> playableUri(String id);
 
-  /// Máy có thùng rác hệ thống không (Android 11 trở lên).
+  /// Dọn bản sao tạm (nếu có) của clip vừa xem.
+  void releasePlayable(String id);
+
+  /// Clip đã xóa có khôi phục được không, giống như với ảnh.
   Future<bool> supportsTrash();
 
   /// Chuyển clip vào thùng rác sau một lần xác nhận của hệ thống.
@@ -67,11 +72,27 @@ class DeviceVideoLibrary implements VideoLibrary {
   /// Thumbnail, quyền chung và thùng rác chỉ cần id, giống hệt như với ảnh.
   final DevicePhotoLibrary _photos;
 
+  /// Chỉ dùng trên iOS.
+  final _copies = TempCopies((id) => _videoWithId(id).originFile);
+  bool _clearedOldCopies = false;
+
   static AssetEntity _videoWithId(String id) =>
       AssetEntity(id: id, typeInt: AssetType.video.index, width: 0, height: 0);
 
   @override
-  Future<PhotoAccess> requestAccess() => requestMediaAccess(RequestType.video);
+  Future<PhotoAccess> requestAccess() async {
+    final access = await requestMediaAccess(RequestType.video);
+    if (Platform.isIOS && !_clearedOldCopies && access != PhotoAccess.denied) {
+      _clearedOldCopies = true;
+      try {
+        // Bản sao tạm còn sót nếu lần trước app bị tắt giữa chừng.
+        await PhotoManager.clearFileCache();
+      } catch (error) {
+        debugPrint('Không dọn được bản sao tạm: $error');
+      }
+    }
+    return access;
+  }
 
   @override
   Future<void> chooseMore() => _photos.chooseMorePhotos();
@@ -134,6 +155,19 @@ class DeviceVideoLibrary implements VideoLibrary {
     // Trên Android 10, photo_manager phải chép cả clip vào bộ nhớ của app mới
     // đọc được. Clip có thể rất nặng nên bỏ qua.
     if (Platform.isAndroid && !await supportsTrash()) return null;
+    if (Platform.isIOS) {
+      // Không để hệ thống tải clip từ iCloud về.
+      if (!await _videoWithId(id).isLocallyAvailable(isOrigin: true)) {
+        return null;
+      }
+      final copy = await _copies.acquire(id);
+      if (copy == null) return null;
+      try {
+        return await hashFile(copy.path, cancelled: cancelled);
+      } finally {
+        _copies.release(id);
+      }
+    }
     final file = await _videoWithId(id).originFile;
     if (file == null) return null;
     return hashFile(file.path, cancelled: cancelled);
@@ -145,10 +179,12 @@ class DeviceVideoLibrary implements VideoLibrary {
       final url = await _videoWithId(id).getMediaUrl();
       return url == null ? null : Uri.parse(url);
     }
-    final asset = _videoWithId(id);
-    if (!await asset.isLocallyAvailable(isOrigin: true)) return null;
-    return (await asset.originFile)?.uri;
+    if (!await _videoWithId(id).isLocallyAvailable(isOrigin: true)) return null;
+    return (await _copies.acquire(id))?.uri;
   }
+
+  @override
+  void releasePlayable(String id) => _copies.release(id);
 
   @override
   Future<Uint8List?> loadThumbnail(String id) => _photos.loadThumbnail(id);

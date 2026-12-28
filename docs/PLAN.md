@@ -53,8 +53,8 @@
 - [ ] Nén → lưu bản mới (giữ ngày chụp, vị trí) → xóa bản gốc sau khi người dùng xác nhận.
 
 ### Bản 4 – iOS
-- [ ] Chạy và kiểm tra trên iPhone, chỉnh phần quyền truy cập, xóa và nén.
-- [ ] Hỗ trợ chế độ "Quyền truy cập giới hạn" của iOS.
+- [ ] Chạy và kiểm tra trên iPhone, chỉnh phần quyền truy cập, xóa và nén. *(đã viết phần quyền và xóa, đã gắn icon; chưa build được vì máy chưa có Xcode; chờ thử)*
+- [ ] Hỗ trợ chế độ "Quyền truy cập giới hạn" của iOS. *(dùng chung code với Android 14, chờ thử)*
 
 ### Ý tưởng để sau
 - Lọc riêng ảnh chụp màn hình cũ (OTP, mã QR, hóa đơn).
@@ -156,6 +156,12 @@ Chấm điểm mỗi ảnh trong nhóm, ưu tiên theo thứ tự:
   - Dung lượng và hash lưu ở bảng `video_analysis` trong `photo_analysis.db`; clip đã giữ lưu ở bảng `kept_videos` trong `resolved_groups.db`. Nâng cấp không làm mất dữ liệu ảnh.
   - Clip chỉ có trên đám mây: không đọc, không tải, ghi “chưa kiểm tra được”. Trên Android, clip chỉ nằm trên Google Photos không có trong thư viện của máy nên app không thấy.
   - Android 10: không so clip trùng, vì phải chép cả clip vào bộ nhớ app mới đọc được.
+- iOS (12/2026):
+  - Yêu cầu iOS 15 trở lên. Mã app (bundle ID): `app.keepbest.cleaner`; Android vẫn là `com.example.keepbest`, cần đổi trước khi phát hành.
+  - Xóa = chuyển vào album “Đã xóa gần đây”, iOS tự hỏi xác nhận. iOS không phân biệt “người dùng hủy” với “lỗi”, nên cả hai đều báo là đã hủy.
+  - iOS bắt chép clip ra bộ nhớ riêng của app mới đọc được. Bản sao tạm do `lib/data/temp_copies.dart` quản lý, xóa ngay khi so hoặc xem xong; máy gần đầy thì clip nặng có thể chưa so được.
+  - Thư mục dữ liệu của app được đánh dấu không sao lưu lên iCloud (trong `AppDelegate.swift`).
+  - Clip chỉ có trên iCloud: không tải. Ảnh chỉ có trên iCloud: iOS có thể tự tải bản xem trước từ iCloud của người dùng khi quét hoặc xem lớn (`photo_manager` không cho tắt).
 - Ảnh yêu thích: đọc từ `MediaStore.IS_FAVORITE`, chỉ có từ **Android 11** trở lên (Android 10 trở xuống luôn coi là "không yêu thích"). Chỉ thấy ảnh mà ứng dụng thư viện đã ghi trạng thái yêu thích vào MediaStore – cần thử với Google Photos / thư viện của hãng.
 - Xem ảnh to: tải bản giải mã từ ảnh gốc, cạnh dài tối đa 4096 px (không phải thumbnail nhỏ), để không tốn bộ nhớ với ảnh 48–200 MP.
 
@@ -166,4 +172,4 @@ Chấm điểm mỗi ảnh trong nhóm, ưu tiên theo thứ tự:
 
 ## Nhận diện thương hiệu
 
-- **Icon app (chốt 19/12/2026, phương án D "Vòng dung lượng"):** vòng đo dung lượng đang trống dần ra, ngôi sao lấp lánh ở giữa = bộ nhớ được giải phóng. Ý tưởng chung là tối ưu bộ nhớ, không chỉ riêng ảnh. Nền xanh lục đậm chuyển xanh đêm (`#0F766E` → `#0B1E3F`), vòng xanh ngọc chuyển xanh chanh. File gốc ở `assets/icon/`, đã gắn vào Android (icon thích ứng cho Android 8+ và icon thường cho máy cũ). iOS làm sau ở Bản 4.
+- **Icon app (chốt 19/12/2026, phương án D "Vòng dung lượng"):** vòng đo dung lượng đang trống dần ra, ngôi sao lấp lánh ở giữa = bộ nhớ được giải phóng. Ý tưởng chung là tối ưu bộ nhớ, không chỉ riêng ảnh. Nền xanh lục đậm chuyển xanh đêm (`#0F766E` → `#0B1E3F`), vòng xanh ngọc chuyển xanh chanh. File gốc ở `assets/icon/`, đã gắn vào Android (icon thích ứng cho Android 8+ và icon thường cho máy cũ). Đã gắn vào iOS (12/2026).

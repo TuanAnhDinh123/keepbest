@@ -24,6 +24,7 @@ class VideoPreviewPage extends StatefulWidget {
 class _VideoPreviewPageState extends State<VideoPreviewPage> {
   VideoPlayerController? _player;
   String? _message;
+  bool _holdsFile = false;
 
   @override
   void initState() {
@@ -40,6 +41,11 @@ class _VideoPreviewPageState extends State<VideoPreviewPage> {
     try {
       final uri = await widget.library.playableUri(widget.video.id);
       if (uri == null) throw StateError('Không có file trên máy');
+      if (!mounted) {
+        widget.library.releasePlayable(widget.video.id);
+        return;
+      }
+      _holdsFile = true;
       player = uri.isScheme('content')
           ? VideoPlayerController.contentUri(uri)
           : VideoPlayerController.file(File.fromUri(uri));
@@ -57,6 +63,7 @@ class _VideoPreviewPageState extends State<VideoPreviewPage> {
   @override
   void dispose() {
     _player?.dispose();
+    if (_holdsFile) widget.library.releasePlayable(widget.video.id);
     super.dispose();
   }
 

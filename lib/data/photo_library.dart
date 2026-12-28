@@ -60,7 +60,8 @@ abstract interface class PhotoLibrary implements ThumbnailSource {
   /// Ảnh độ phân giải cao để xem toàn màn hình và phóng to.
   Future<Uint8List?> loadFullImage(String id);
 
-  /// Máy có thùng rác hệ thống không (Android 11 trở lên).
+  /// Ảnh đã xóa có khôi phục được không: Android 11 trở lên có thùng rác, iOS
+  /// có album “Đã xóa gần đây”.
   Future<bool> supportsTrash();
 
   /// Chuyển ảnh vào thùng rác sau một lần xác nhận của hệ thống.
@@ -191,6 +192,7 @@ class DevicePhotoLibrary implements PhotoLibrary {
 
   @override
   Future<bool> supportsTrash() async {
+    if (Platform.isIOS) return true;
     if (!Platform.isAndroid) return false;
     final sdk = int.tryParse(await PhotoManager.systemVersion()) ?? 0;
     return sdk >= _android11;
@@ -199,6 +201,11 @@ class DevicePhotoLibrary implements PhotoLibrary {
   @override
   Future<Set<String>> moveToTrash(List<String> ids) async {
     if (ids.isEmpty) return {};
+    if (Platform.isIOS) {
+      // iOS hỏi xác nhận rồi chuyển vào album “Đã xóa gần đây”. Kết quả rỗng
+      // nếu người dùng từ chối.
+      return (await PhotoManager.editor.deleteWithIds(ids)).toSet();
+    }
     final moved = await PhotoManager.editor.android.moveToTrash([
       for (final id in ids) _imageWithId(id),
     ]);
