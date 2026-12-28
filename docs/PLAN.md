@@ -29,7 +29,7 @@
 
 ### Bản 1 – Ảnh trùng và gần giống (Android)
 
-> **Bản thử nghiệm (12/2026):** đã viết code, `flutter analyze` sạch, `flutter test` qua 127/127 (gồm cả mục “Dọn ảnh linh tinh” của Bản 2 và mục “Clip” của Bản 3). Đã build được APK debug sau khi thêm mục “Clip”. **Chưa thử trên điện thoại.** Chỉ tick một mục khi đã làm đủ và chạy được trên máy thật.
+> **Bản thử nghiệm (12/2026):** đã viết code, `flutter analyze` sạch, `flutter test` qua 131/131 (gồm cả mục “Dọn ảnh linh tinh” của Bản 2 và mục “Clip” của Bản 3). Đã build được APK debug sau khi thêm mục “Clip”. **Chưa thử trên điện thoại.** Chỉ tick một mục khi đã làm đủ và chạy được trên máy thật.
 
 - [ ] Xin quyền truy cập ảnh, xử lý cả trường hợp người dùng chỉ cho phép một phần ảnh. *(đã viết code, chờ thử)*
 - [ ] Quét thư viện ảnh, hiển thị tiến độ. *(đã viết code: luôn quét hết thư viện, đọc danh sách theo trang, có tiến độ "đã xử lý / tổng số" và nút dừng; chờ thử)*
@@ -167,6 +167,7 @@ Chấm điểm mỗi ảnh trong nhóm, ưu tiên theo thứ tự:
 
 - Giao diện (12/2026, phương án A “Ngọc đêm”):
   - Chỉ có nền tối, màu lấy từ icon app. Màu ở `lib/ui/app_colors.dart`, theme ở `lib/ui/app_theme.dart`. Font Be Vietnam Pro đóng gói sẵn trong app, không tải từ mạng.
+  - iOS dùng chung giao diện; màn hình khởi động cũng nền tối, và `UIUserInterfaceStyle = Dark` để hộp thoại của hệ thống cùng tông. *(chưa build được trên iPhone)*
   - Tối giản chữ: giữ hay xóa thể hiện bằng **cả màu và biểu tượng** (dấu tích xanh ngọc, thùng rác đỏ cam). Nút chỉ có biểu tượng thì phải có `tooltip`.
   - Mỗi nhóm là một thẻ, không đánh số. Việc xóa chủ yếu làm theo từng nhóm; nút xóa mọi nhóm nằm **cuối danh sách**, không ghim dưới màn hình, chỉ hiện khi có từ 2 nhóm.
   - Thanh chỉnh ngưỡng nằm trong bảng mở từ nút cạnh tiêu đề “Ảnh trùng”.

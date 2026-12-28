@@ -273,6 +273,45 @@ void main() {
     expect(find.byTooltip(Strings.markedDelete), findsOneWidget);
   });
 
+  testWidgets('iPhone có tai thỏ: không tràn, nút không bị thanh Home che', (
+    tester,
+  ) async {
+    const insets = FakeViewPadding(top: 59, bottom: 34);
+    tester.view
+      ..physicalSize = const Size(393, 852)
+      ..devicePixelRatio = 1
+      ..padding = insets
+      ..viewPadding = insets;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      keepbestApp(FakePhotoLibrary(photos: threeSimilar())),
+    );
+    await scanLibrary(tester);
+    expect(tester.getTopLeft(find.text(Strings.appName)).dy, greaterThan(59));
+
+    await tester.tap(find.byTooltip(Strings.thresholdTitle));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getBottomLeft(find.text(Strings.loose)).dy,
+      lessThanOrEqualTo(852 - 34),
+    );
+    await tester.tapAt(const Offset(200, 80));
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(of: tile(0), matching: find.byIcon(Icons.open_in_full)),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.getBottomLeft(find.byType(GroupPhotoActions)).dy,
+      lessThanOrEqualTo(852 - 34),
+    );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(PhotoViewerPage), findsNothing);
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
   testWidgets('giữ tất cả rồi đưa lại từ màn hình Đã xử lý', (tester) async {
     usePhoneScreen(tester);
     await tester.pumpWidget(
