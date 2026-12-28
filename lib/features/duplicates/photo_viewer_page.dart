@@ -4,6 +4,7 @@ import 'package:keepbest/core/grouping/duplicate_selection.dart';
 import 'package:keepbest/core/photo_info.dart';
 import 'package:keepbest/data/photo_library.dart';
 import 'package:keepbest/features/duplicates/duplicates_controller.dart';
+import 'package:keepbest/features/duplicates/photo_thumbnail.dart';
 import 'package:keepbest/ui/app_colors.dart';
 import 'package:keepbest/ui/strings.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,6 +23,7 @@ class PhotoViewerPage extends StatefulWidget {
     required this.photos,
     required this.initialIndex,
     required this.buildActions,
+    required this.markOf,
   });
 
   final DuplicatesController controller;
@@ -33,6 +35,9 @@ class PhotoViewerPage extends StatefulWidget {
 
   /// Các nút ở cuối màn hình cho ảnh đang xem, `null` nếu không có nút nào.
   final Widget? Function(PhotoInfo photo) buildActions;
+
+  /// Dấu nhỏ trên từng ảnh ở dải ảnh bên dưới, `null` nếu không có dấu.
+  final Widget? Function(PhotoInfo photo) markOf;
 
   @override
   State<PhotoViewerPage> createState() => _PhotoViewerPageState();
@@ -49,20 +54,25 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
     super.dispose();
   }
 
+  void _onPageChanged(int index) => setState(() {
+    _index = index;
+    _zoomed = false;
+  });
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: widget.controller,
       builder: (context, _) {
         final photo = widget.photos[_index];
-        final actions = widget.buildActions(photo);
         return Scaffold(
           backgroundColor: Colors.black,
           appBar: AppBar(
             backgroundColor: Colors.black,
-            foregroundColor: Colors.white,
+            centerTitle: true,
             title: Text(
               Strings.viewerPosition(_index + 1, widget.photos.length),
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
             ),
             actions: [
               if (photo.isFavorite)
@@ -70,7 +80,7 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
                   padding: EdgeInsets.only(right: 16),
                   child: Icon(
                     Icons.favorite,
-                    color: Colors.pinkAccent,
+                    color: AppColors.favorite,
                     semanticLabel: Strings.favorite,
                   ),
                 ),
@@ -83,10 +93,7 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
                 ? const NeverScrollableScrollPhysics()
                 : const PageScrollPhysics(),
             itemCount: widget.photos.length,
-            onPageChanged: (index) => setState(() {
-              _index = index;
-              _zoomed = false;
-            }),
+            onPageChanged: _onPageChanged,
             itemBuilder: (context, index) => _ZoomablePhoto(
               key: ValueKey(widget.photos[index].id),
               library: widget.library,
@@ -96,24 +103,167 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
               },
             ),
           ),
-          bottomNavigationBar: actions == null
-              ? null
-              : ColoredBox(
-                  color: Colors.black,
-                  child: SafeArea(
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: actions,
-                    ),
-                  ),
-                ),
+          bottomNavigationBar: _buildPanel(photo),
         );
       },
     );
   }
+
+  /// Bảng bo góc bên dưới: thông số ảnh, dải ảnh và các nút.
+  Widget _buildPanel(PhotoInfo photo) {
+    final actions = widget.buildActions(photo);
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(
+                  [
+                    '${photo.width} × ${photo.height}',
+                    if (photo.fileSize > 0) Strings.fileSize(photo.fileSize),
+                    Strings.date(photo.takenAt),
+                  ].join('  ·  '),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ),
+              if (widget.photos.length > 1) ...[
+                const SizedBox(height: 14),
+                _Filmstrip(
+                  library: widget.library,
+                  photos: widget.photos,
+                  index: _index,
+                  markOf: widget.markOf,
+                  onTap: _pageController.jumpToPage,
+                ),
+              ],
+              if (actions != null) ...[const SizedBox(height: 14), actions],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-/// Nút giữ và nút chọn xóa cho một ảnh trong nhóm trùng.
+/// Dải ảnh nhỏ để nhảy nhanh giữa các ảnh, ảnh đang xem luôn ở giữa.
+class _Filmstrip extends StatefulWidget {
+  const _Filmstrip({
+    required this.library,
+    required this.photos,
+    required this.index,
+    required this.markOf,
+    required this.onTap,
+  });
+
+  final PhotoLibrary library;
+  final List<PhotoInfo> photos;
+  final int index;
+  final Widget? Function(PhotoInfo photo) markOf;
+  final ValueChanged<int> onTap;
+
+  @override
+  State<_Filmstrip> createState() => _FilmstripState();
+}
+
+class _FilmstripState extends State<_Filmstrip> {
+  static const _size = 60.0;
+
+  late final _scroll = ScrollController(
+    initialScrollOffset: widget.index * _size,
+  );
+
+  @override
+  void didUpdateWidget(_Filmstrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index == widget.index) return;
+    _scroll.animateTo(
+      widget.index * _size,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+    );
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: _size,
+      child: LayoutBuilder(
+        // Đệm hai đầu để ảnh đầu và ảnh cuối cũng nằm được ở giữa.
+        builder: (context, constraints) => ListView.builder(
+          controller: _scroll,
+          scrollDirection: Axis.horizontal,
+          padding: EdgeInsets.symmetric(
+            horizontal: (constraints.maxWidth - _size) / 2,
+          ),
+          itemExtent: _size,
+          itemCount: widget.photos.length,
+          itemBuilder: (context, index) => _buildItem(index),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildItem(int index) {
+    final photo = widget.photos[index];
+    final current = index == widget.index;
+    final radius = BorderRadius.circular(12);
+    return Semantics(
+      button: true,
+      selected: current,
+      label: Strings.viewerPosition(index + 1, widget.photos.length),
+      child: GestureDetector(
+        onTap: () => widget.onTap(index),
+        child: AnimatedPadding(
+          duration: const Duration(milliseconds: 200),
+          padding: EdgeInsets.all(current ? 2 : 6),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ClipRRect(
+                borderRadius: radius,
+                child: PhotoThumbnail(
+                  key: ValueKey(photo.id),
+                  library: widget.library,
+                  photoId: photo.id,
+                ),
+              ),
+              if (current)
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: radius,
+                    border: Border.all(color: Colors.white, width: 2),
+                  ),
+                ),
+              if (widget.markOf(photo) case final mark?)
+                Positioned(right: 3, bottom: 3, child: mark),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Công tắc giữ hoặc xóa cho một ảnh trong nhóm trùng.
 class GroupPhotoActions extends StatelessWidget {
   const GroupPhotoActions({
     super.key,
@@ -129,42 +279,62 @@ class GroupPhotoActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isSelected = controller.isSelected(group, photo);
-    final toggle = controller.working
-        ? null
-        : () => controller.toggle(group, photo);
-    return Row(
-      children: [
-        Expanded(
-          child: FilledButton.icon(
-            onPressed: isSelected ? toggle : null,
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.keep,
-              foregroundColor: Colors.white,
-              // Ảnh đang giữ vẫn hiện màu xanh dù nút không bấm được.
-              disabledBackgroundColor: isSelected ? null : AppColors.keep,
-              disabledForegroundColor: isSelected ? null : Colors.white,
+    void toggle() => controller.toggle(group, photo);
+    return DecoratedBox(
+      decoration: const ShapeDecoration(
+        color: AppColors.card,
+        shape: StadiumBorder(),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(5),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildHalf(
+              icon: Icons.check,
+              tooltip: isSelected ? Strings.keepThis : Strings.keeping,
+              active: !isSelected,
+              color: AppColors.keep,
+              onColor: AppColors.onKeep,
+              onPressed: toggle,
             ),
-            icon: Icon(isSelected ? Icons.bookmark_outline : Icons.check),
-            label: Text(isSelected ? Strings.keepThis : Strings.keeping),
-          ),
+            const SizedBox(width: 4),
+            _buildHalf(
+              icon: Icons.delete_outline,
+              tooltip: isSelected ? Strings.markedDelete : Strings.markDelete,
+              active: isSelected,
+              color: AppColors.delete,
+              onColor: AppColors.onDelete,
+              onPressed: toggle,
+            ),
+          ],
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: OutlinedButton.icon(
-            onPressed: toggle,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: isSelected ? AppColors.delete : Colors.white,
-              side: BorderSide(
-                color: isSelected ? AppColors.delete : Colors.white54,
-              ),
-            ),
-            icon: Icon(
-              isSelected ? Icons.check_circle : Icons.radio_button_unchecked,
-            ),
-            label: Text(isSelected ? Strings.markedDelete : Strings.markDelete),
-          ),
-        ),
-      ],
+      ),
+    );
+  }
+
+  /// Nửa đang chọn thì tô màu và không bấm được nữa.
+  Widget _buildHalf({
+    required IconData icon,
+    required String tooltip,
+    required bool active,
+    required Color color,
+    required Color onColor,
+    required VoidCallback onPressed,
+  }) {
+    return IconButton(
+      onPressed: active || controller.working ? null : onPressed,
+      tooltip: tooltip,
+      isSelected: active,
+      style: IconButton.styleFrom(
+        fixedSize: const Size(96, 52),
+        shape: const StadiumBorder(),
+        foregroundColor: color,
+        backgroundColor: active ? color : Colors.transparent,
+        disabledForegroundColor: active ? onColor : null,
+        disabledBackgroundColor: active ? color : Colors.transparent,
+      ),
+      icon: Icon(icon, size: 26),
     );
   }
 }
@@ -259,7 +429,7 @@ class _ZoomablePhotoState extends State<_ZoomablePhoto> {
                   _buildThumbnail(),
                   Center(
                     child: loading
-                        ? const CircularProgressIndicator()
+                        ? const CircularProgressIndicator(strokeWidth: 2)
                         : _buildFailed(),
                   ),
                 ],

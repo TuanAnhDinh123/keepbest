@@ -26,11 +26,11 @@ class SelectablePhotoGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GridView.builder(
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(12),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 3,
-        mainAxisSpacing: 4,
-        crossAxisSpacing: 4,
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
       ),
       itemCount: photoIds.length,
       itemBuilder: (context, index) => SelectablePhotoTile(
@@ -62,39 +62,45 @@ class SelectablePhotoTile extends StatelessWidget {
   final VoidCallback onToggle;
   final VoidCallback? onOpen;
 
+  static const _radius = BorderRadius.all(Radius.circular(14));
+
   @override
   Widget build(BuildContext context) {
     final color = Theme.of(context).colorScheme.primary;
     return GestureDetector(
       onTap: onToggle,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          PhotoThumbnail(library: library, photoId: photoId),
-          if (isSelected)
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: const Color(0x55000000),
-                border: Border.all(color: color, width: 4),
+      child: ClipRRect(
+        borderRadius: _radius,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            PhotoThumbnail(library: library, photoId: photoId),
+            if (isSelected)
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: const Color(0x55000000),
+                  borderRadius: _radius,
+                  border: Border.all(color: color, width: 3),
+                ),
+              ),
+            Positioned(
+              left: 6,
+              bottom: 6,
+              child: Icon(
+                isSelected ? Icons.check_circle : Icons.radio_button_unchecked,
+                color: Colors.white,
+                semanticLabel: isSelected ? Strings.selected : Strings.select,
+                shadows: const [Shadow(blurRadius: 4)],
               ),
             ),
-          Positioned(
-            left: 6,
-            bottom: 6,
-            child: Icon(
-              isSelected ? Icons.check_circle : Icons.radio_button_unchecked,
-              color: Colors.white,
-              semanticLabel: isSelected ? Strings.selected : Strings.select,
-              shadows: const [Shadow(blurRadius: 4)],
-            ),
-          ),
-          if (onOpen case final onOpen?)
-            Positioned(
-              top: 0,
-              right: 0,
-              child: ViewLargeButton(onOpen: onOpen),
-            ),
-        ],
+            if (onOpen case final onOpen?)
+              Positioned(
+                top: 0,
+                right: 0,
+                child: ViewLargeButton(onOpen: onOpen),
+              ),
+          ],
+        ),
       ),
     );
   }

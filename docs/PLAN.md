@@ -29,7 +29,7 @@
 
 ### Bản 1 – Ảnh trùng và gần giống (Android)
 
-> **Bản thử nghiệm (12/2026):** đã viết code, `flutter analyze` sạch, `flutter test` qua 125/125 (gồm cả mục “Dọn ảnh linh tinh” của Bản 2 và mục “Clip” của Bản 3). Đã build được APK debug sau khi thêm mục “Clip”. **Chưa thử trên điện thoại.** Chỉ tick một mục khi đã làm đủ và chạy được trên máy thật.
+> **Bản thử nghiệm (12/2026):** đã viết code, `flutter analyze` sạch, `flutter test` qua 127/127 (gồm cả mục “Dọn ảnh linh tinh” của Bản 2 và mục “Clip” của Bản 3). Đã build được APK debug sau khi thêm mục “Clip”. **Chưa thử trên điện thoại.** Chỉ tick một mục khi đã làm đủ và chạy được trên máy thật.
 
 - [ ] Xin quyền truy cập ảnh, xử lý cả trường hợp người dùng chỉ cho phép một phần ảnh. *(đã viết code, chờ thử)*
 - [ ] Quét thư viện ảnh, hiển thị tiến độ. *(đã viết code: luôn quét hết thư viện, đọc danh sách theo trang, có tiến độ "đã xử lý / tổng số" và nút dừng; chờ thử)*
@@ -44,7 +44,7 @@
 - [ ] Mục “Dọn ảnh linh tinh”: chụp màn hình, quá tối, mờ; có “Giữ lại” và chỗ bỏ quyết định. *(đã viết code và test, chờ thử trên máy thật)*
 - [ ] Phát hiện ảnh mờ, rung. *(đã viết, đo theo vùng nét nhất; rung theo một hướng có thể bị bỏ sót; chờ chỉnh ngưỡng trên ảnh thật)*
 - [ ] Phát hiện ảnh chụp nhầm (quá tối, quá sáng). *(đã viết phần quá tối; chưa làm quá sáng)*
-- [ ] Màn hình chính: "Bạn có thể giải phóng ~X GB", chia theo từng loại.
+- [ ] Màn hình chính: "Bạn có thể giải phóng ~X GB", chia theo từng loại. *(đã có vòng dung lượng cho ảnh trùng và ảnh linh tinh; chưa gồm clip; chờ thử)*
 
 ### Bản 3 – Nén ảnh và video
 - [ ] Liệt kê video và ảnh nặng nhất. *(đã viết phần clip: mục “Clip” xếp theo dung lượng, xem trước, chọn xóa; chờ thử trên máy thật; chưa làm phần ảnh nặng nhất)*
@@ -164,6 +164,14 @@ Chấm điểm mỗi ảnh trong nhóm, ưu tiên theo thứ tự:
   - Clip chỉ có trên iCloud: không tải. Ảnh chỉ có trên iCloud: iOS có thể tự tải bản xem trước từ iCloud của người dùng khi quét hoặc xem lớn (`photo_manager` không cho tắt).
 - Ảnh yêu thích: đọc từ `MediaStore.IS_FAVORITE`, chỉ có từ **Android 11** trở lên (Android 10 trở xuống luôn coi là "không yêu thích"). Chỉ thấy ảnh mà ứng dụng thư viện đã ghi trạng thái yêu thích vào MediaStore – cần thử với Google Photos / thư viện của hãng.
 - Xem ảnh to: tải bản giải mã từ ảnh gốc, cạnh dài tối đa 4096 px (không phải thumbnail nhỏ), để không tốn bộ nhớ với ảnh 48–200 MP.
+
+- Giao diện (12/2026, phương án A “Ngọc đêm”):
+  - Chỉ có nền tối, màu lấy từ icon app. Màu ở `lib/ui/app_colors.dart`, theme ở `lib/ui/app_theme.dart`. Font Be Vietnam Pro đóng gói sẵn trong app, không tải từ mạng.
+  - Tối giản chữ: giữ hay xóa thể hiện bằng **cả màu và biểu tượng** (dấu tích xanh ngọc, thùng rác đỏ cam). Nút chỉ có biểu tượng thì phải có `tooltip`.
+  - Mỗi nhóm là một thẻ, không đánh số. Việc xóa chủ yếu làm theo từng nhóm; nút xóa mọi nhóm nằm **cuối danh sách**, không ghim dưới màn hình, chỉ hiện khi có từ 2 nhóm.
+  - Thanh chỉnh ngưỡng nằm trong bảng mở từ nút cạnh tiêu đề “Ảnh trùng”.
+  - Màn hình xem ảnh: thông số ảnh, dải ảnh nhỏ để chuyển nhanh, công tắc giữ/xóa.
+  - Vòng dung lượng ở màn hình chính = ảnh trùng đang chọn xóa + toàn bộ ảnh linh tinh (chưa gồm clip).
 
 ## 8. Câu hỏi còn mở
 - Ngưỡng Hamming và cửa sổ thời gian tối ưu (cần thử trên ảnh thật).

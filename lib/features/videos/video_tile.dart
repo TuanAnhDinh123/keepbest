@@ -37,20 +37,25 @@ class VideoTile extends StatelessWidget {
       onTap: onOpen,
       leading: SizedBox.square(
         dimension: 56,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            // Không xin thumbnail của clip trên đám mây để máy khỏi tải về.
-            if (video.isLocal)
-              PhotoThumbnail(library: library, photoId: video.id)
-            else
-              const ColoredBox(color: Colors.black26),
-            Icon(
-              video.isLocal ? Icons.play_circle_outline : Icons.cloud_outlined,
-              color: Colors.white,
-              shadows: const [Shadow(blurRadius: 4)],
-            ),
-          ],
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Không xin thumbnail của clip trên đám mây để máy khỏi tải về.
+              if (video.isLocal)
+                PhotoThumbnail(library: library, photoId: video.id)
+              else
+                const ColoredBox(color: Colors.black26),
+              Icon(
+                video.isLocal
+                    ? Icons.play_circle_outline
+                    : Icons.cloud_outlined,
+                color: Colors.white,
+                shadows: const [Shadow(blurRadius: 4)],
+              ),
+            ],
+          ),
         ),
       ),
       title: Text(Strings.fileSize(video.fileSize)),

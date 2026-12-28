@@ -3,6 +3,7 @@ import 'package:keepbest/core/photo_info.dart';
 import 'package:keepbest/data/photo_library.dart';
 import 'package:keepbest/features/duplicates/delete_message.dart';
 import 'package:keepbest/features/duplicates/duplicates_controller.dart';
+import 'package:keepbest/features/duplicates/photo_tile.dart';
 import 'package:keepbest/features/duplicates/photo_viewer_page.dart';
 import 'package:keepbest/features/junk/junk_page.dart';
 import 'package:keepbest/features/junk/selectable_photo_grid.dart';
@@ -59,6 +60,9 @@ class _JunkCategoryPageState extends State<JunkCategoryPage> {
           photos: photos,
           initialIndex: index,
           buildActions: _buildViewerAction,
+          markOf: (photo) => _controller.isJunkSelected(photo)
+              ? const PhotoBadge.delete(size: 18)
+              : null,
         ),
       ),
     );
@@ -66,13 +70,18 @@ class _JunkCategoryPageState extends State<JunkCategoryPage> {
 
   Widget _buildViewerAction(PhotoInfo photo) {
     final selected = _controller.isJunkSelected(photo);
-    return OutlinedButton.icon(
+    return IconButton.filled(
       onPressed: _controller.working
           ? null
           : () => _controller.toggleJunk(photo),
-      style: OutlinedButton.styleFrom(foregroundColor: Colors.white),
+      tooltip: selected ? Strings.selected : Strings.select,
+      style: IconButton.styleFrom(
+        fixedSize: const Size(96, 52),
+        shape: const StadiumBorder(),
+        backgroundColor: selected ? AppColors.delete : AppColors.card,
+        foregroundColor: selected ? AppColors.onDelete : AppColors.text,
+      ),
       icon: Icon(selected ? Icons.check_circle : Icons.radio_button_unchecked),
-      label: Text(selected ? Strings.selected : Strings.select),
     );
   }
 
@@ -166,7 +175,7 @@ class _JunkCategoryPageState extends State<JunkCategoryPage> {
                     onPressed: enabled ? _delete : null,
                     style: FilledButton.styleFrom(
                       backgroundColor: AppColors.delete,
-                      foregroundColor: Colors.white,
+                      foregroundColor: AppColors.onDelete,
                     ),
                     icon: const Icon(Icons.delete_outline),
                     label: const Text(Strings.delete),

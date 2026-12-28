@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:keepbest/data/photo_library.dart';
+import 'package:keepbest/ui/app_colors.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Thumbnail của một ảnh hoặc clip. Ảnh không còn trên máy thì hiện biểu tượng ảnh hỏng.
@@ -32,7 +33,7 @@ class _PhotoThumbnailState extends State<PhotoThumbnail> {
         final loading = snapshot.connectionState != ConnectionState.done;
         if (bytes == null) {
           return ColoredBox(
-            color: Colors.black12,
+            color: AppColors.cardHigh,
             child: loading ? null : const Icon(Icons.broken_image_outlined),
           );
         }

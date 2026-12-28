@@ -5,10 +5,10 @@ import 'package:keepbest/ui/app_colors.dart';
 import 'package:keepbest/ui/strings.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Một ô ảnh trong nhóm: ảnh giữ có viền xanh, ảnh sẽ xóa bị tối đi và có nhãn
-/// đỏ.
+/// Một ô ảnh trong nhóm: ảnh giữ có viền và dấu tích xanh ngọc, ảnh sẽ xóa bị
+/// tối đi và có thùng rác đỏ cam.
 ///
-/// Chạm vào ảnh để đổi giữa giữ và xóa, chạm kính lúp ở góc để xem lớn.
+/// Chạm vào ảnh để đổi giữa giữ và xóa, chạm biểu tượng ở góc để xem lớn.
 class PhotoTile extends StatelessWidget {
   const PhotoTile({
     super.key,
@@ -39,61 +39,107 @@ class PhotoTile extends StatelessWidget {
   final VoidCallback onOpen;
   final VoidCallback onToggle;
 
+  static const _radius = BorderRadius.all(Radius.circular(14));
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onToggle,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          PhotoThumbnail(library: library, photoId: photo.id),
-          if (isSelected)
-            const ColoredBox(color: Color(0x77000000))
-          else
-            DecoratedBox(
+      child: ClipRRect(
+        borderRadius: _radius,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            PhotoThumbnail(library: library, photoId: photo.id),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
               decoration: BoxDecoration(
-                border: Border.all(color: AppColors.keep, width: 4),
+                color: isSelected
+                    ? AppColors.background.withValues(alpha: 0.6)
+                    : Colors.transparent,
+                borderRadius: _radius,
+                border: isSelected
+                    ? null
+                    : Border.all(color: AppColors.keep, width: 3),
               ),
             ),
-          if (photo.isFavorite)
-            const Positioned(
-              top: 6,
-              left: 6,
-              child: Icon(
-                Icons.favorite,
-                color: Colors.pinkAccent,
-                size: 20,
-                semanticLabel: Strings.favorite,
-                shadows: [Shadow(blurRadius: 4)],
+            Positioned(
+              top: 0,
+              right: 0,
+              child: ViewLargeButton(onOpen: onOpen),
+            ),
+            Positioned(
+              left: 7,
+              right: 7,
+              bottom: 7,
+              child: Row(
+                children: [
+                  isSelected
+                      ? const PhotoBadge.delete()
+                      : const PhotoBadge.keep(),
+                  const Spacer(),
+                  if (photo.isFavorite)
+                    const _Hint(
+                      Icons.favorite,
+                      AppColors.favorite,
+                      Strings.favorite,
+                    ),
+                  if (isNew)
+                    const _Hint(
+                      Icons.fiber_new,
+                      AppColors.newPhoto,
+                      Strings.newPhoto,
+                    ),
+                  if (wasKept)
+                    const _Hint(
+                      Icons.bookmark,
+                      Colors.white,
+                      Strings.keptBefore,
+                    ),
+                  if (isSuggested)
+                    const _Hint(
+                      Icons.auto_awesome,
+                      Colors.white,
+                      Strings.suggested,
+                    ),
+                ],
               ),
             ),
-          Positioned(top: 0, right: 0, child: ViewLargeButton(onOpen: onOpen)),
-          Positioned(
-            left: 6,
-            right: 6,
-            bottom: 6,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 2,
-              children: [
-                if (isNew) const _Label(Strings.newPhoto, AppColors.newPhoto),
-                if (wasKept)
-                  const _Label(Strings.keptBefore, Color(0x99000000)),
-                if (isSuggested)
-                  const _Label(Strings.suggested, Color(0x99000000)),
-                isSelected
-                    ? const _Label(Strings.delete, AppColors.delete)
-                    : const _Label(Strings.keep, AppColors.keep),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
-/// Kính lúp ở góc ô ảnh, chạm để xem lớn.
+/// Dấu tròn cho biết ảnh được giữ hay sẽ bị xóa, phân biệt bằng cả màu và hình.
+class PhotoBadge extends StatelessWidget {
+  const PhotoBadge.keep({super.key, this.size = 26}) : isDelete = false;
+  const PhotoBadge.delete({super.key, this.size = 26}) : isDelete = true;
+
+  final double size;
+  final bool isDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: isDelete ? AppColors.delete : AppColors.keep,
+      ),
+      child: Icon(
+        isDelete ? Icons.delete_outline : Icons.check,
+        size: size * 0.65,
+        color: isDelete ? AppColors.onDelete : AppColors.onKeep,
+        semanticLabel: isDelete ? Strings.delete : Strings.keep,
+      ),
+    );
+  }
+}
+
+/// Biểu tượng ở góc ô ảnh, chạm để xem lớn.
 class ViewLargeButton extends StatelessWidget {
   const ViewLargeButton({super.key, required this.onOpen});
 
@@ -106,43 +152,37 @@ class ViewLargeButton extends StatelessWidget {
       onTap: onOpen,
       child: const Padding(
         // Phần đệm giúp vùng bấm rộng hơn biểu tượng.
-        padding: EdgeInsets.fromLTRB(16, 6, 6, 16),
+        padding: EdgeInsets.fromLTRB(18, 8, 8, 18),
         child: Icon(
-          Icons.zoom_in,
+          Icons.open_in_full,
+          size: 18,
           color: Colors.white,
           semanticLabel: Strings.viewLarge,
-          shadows: [Shadow(blurRadius: 4)],
+          shadows: [Shadow(blurRadius: 6)],
         ),
       ),
     );
   }
 }
 
-class _Label extends StatelessWidget {
-  const _Label(this.text, this.color);
+/// Biểu tượng nhỏ nói thêm về ảnh: yêu thích, mới, đã giữ, đề xuất.
+class _Hint extends StatelessWidget {
+  const _Hint(this.icon, this.color, this.label);
 
-  final String text;
+  final IconData icon;
   final Color color;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
+    return Padding(
+      padding: const EdgeInsets.only(left: 3),
+      child: Icon(
+        icon,
+        size: 17,
         color: color,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        child: Text(
-          text,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 11,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
+        semanticLabel: label,
+        shadows: const [Shadow(blurRadius: 6)],
       ),
     );
   }

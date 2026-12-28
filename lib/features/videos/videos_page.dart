@@ -411,7 +411,7 @@ class _VideosPageState extends State<VideosPage> {
                     onPressed: enabled ? _delete : null,
                     style: FilledButton.styleFrom(
                       backgroundColor: AppColors.delete,
-                      foregroundColor: Colors.white,
+                      foregroundColor: AppColors.onDelete,
                     ),
                     icon: const Icon(Icons.delete_outline),
                     label: const Text(Strings.delete),

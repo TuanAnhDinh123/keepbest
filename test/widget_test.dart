@@ -50,10 +50,14 @@ Future<void> scanLibrary(WidgetTester tester) async {
   await waitForScan(tester);
 }
 
+bool isScanning() =>
+    find.text(Strings.stop).evaluate().isNotEmpty ||
+    find.text(Strings.stopping).evaluate().isNotEmpty;
+
 Future<void> waitForScan(WidgetTester tester) async {
   // Dấu vân tay được tính trong isolate thật, phải chờ bằng thời gian thật.
   for (var i = 0; i < 100; i++) {
-    if (find.byType(LinearProgressIndicator).evaluate().isEmpty) break;
+    if (!isScanning()) break;
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
     );
@@ -64,14 +68,17 @@ Future<void> waitForScan(WidgetTester tester) async {
 
 Finder tile(int index) => find.byType(PhotoTile).at(index);
 
-/// Cuộn trang kết quả để các ảnh trong nhóm nằm trong màn hình.
-Future<void> scrollToGroup(WidgetTester tester) async {
-  await tester.drag(find.byType(CustomScrollView), const Offset(0, -250));
-  await tester.pumpAndSettle();
+/// Màn hình cỡ điện thoại, đủ cao để thấy trọn nhóm ảnh đầu tiên.
+void usePhoneScreen(WidgetTester tester) {
+  tester.view
+    ..physicalSize = const Size(400, 900)
+    ..devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
 }
 
 void main() {
   testWidgets('bị từ chối quyền thì hiện hướng dẫn mở Cài đặt', (tester) async {
+    usePhoneScreen(tester);
     await tester.pumpWidget(
       keepbestApp(FakePhotoLibrary(access: PhotoAccess.denied)),
     );
@@ -84,6 +91,7 @@ void main() {
   });
 
   testWidgets('không có ảnh giống nhau thì không hiện nút xóa', (tester) async {
+    usePhoneScreen(tester);
     await tester.pumpWidget(keepbestApp(FakePhotoLibrary()));
     await scanLibrary(tester);
 
@@ -92,6 +100,7 @@ void main() {
   });
 
   testWidgets('bấm Quét là quét ngay, có tiến độ và nút dừng', (tester) async {
+    usePhoneScreen(tester);
     await tester.pumpWidget(
       keepbestApp(FakePhotoLibrary(photos: threeSimilar())),
     );
@@ -103,26 +112,26 @@ void main() {
     await tester.pump();
     expect(find.text(Strings.stopping), findsOneWidget);
     await waitForScan(tester);
-    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(isScanning(), isFalse);
   });
 
   testWidgets('chạm ảnh để đổi giữ/xóa, chạm kính lúp để xem lớn', (
     tester,
   ) async {
+    usePhoneScreen(tester);
     await tester.pumpWidget(
       keepbestApp(FakePhotoLibrary(photos: threeSimilar())),
     );
     await scanLibrary(tester);
-    await scrollToGroup(tester);
-    expect(find.text(Strings.deleteGroupButton(2)), findsOneWidget);
+    expect(find.byTooltip(Strings.deleteGroupButton(2)), findsOneWidget);
 
     await tester.tap(tile(1));
     await tester.pumpAndSettle();
     expect(find.byType(PhotoViewerPage), findsNothing);
-    expect(find.text(Strings.deleteGroupButton(1)), findsOneWidget);
+    expect(find.byTooltip(Strings.deleteGroupButton(1)), findsOneWidget);
 
     await tester.tap(
-      find.descendant(of: tile(2), matching: find.byIcon(Icons.zoom_in)),
+      find.descendant(of: tile(2), matching: find.byIcon(Icons.open_in_full)),
     );
     await tester.pumpAndSettle();
     expect(find.byType(PhotoViewerPage), findsOneWidget);
@@ -132,27 +141,28 @@ void main() {
   testWidgets('chọn trong màn hình xem đồng bộ với danh sách nhóm', (
     tester,
   ) async {
+    usePhoneScreen(tester);
     await tester.pumpWidget(
       keepbestApp(FakePhotoLibrary(photos: threeSimilar())),
     );
     await scanLibrary(tester);
     await tester.tap(
-      find.descendant(of: tile(0), matching: find.byIcon(Icons.zoom_in)),
+      find.descendant(of: tile(0), matching: find.byIcon(Icons.open_in_full)),
     );
     await tester.pumpAndSettle();
 
     // Tấm được đề xuất giữ cũng chọn xóa được.
-    expect(find.text(Strings.keeping), findsOneWidget);
-    await tester.tap(find.text(Strings.markDelete));
+    expect(find.byTooltip(Strings.keeping), findsOneWidget);
+    await tester.tap(find.byTooltip(Strings.markDelete));
     await tester.pumpAndSettle();
-    expect(find.text(Strings.markedDelete), findsOneWidget);
+    expect(find.byTooltip(Strings.markedDelete), findsOneWidget);
 
     await tester.fling(find.byType(PageView), const Offset(-400, 0), 1000);
     await tester.pumpAndSettle();
     expect(find.text('2/3'), findsOneWidget);
-    await tester.tap(find.text(Strings.keepThis));
+    await tester.tap(find.byTooltip(Strings.keepThis));
     await tester.pumpAndSettle();
-    expect(find.text(Strings.keeping), findsOneWidget);
+    expect(find.byTooltip(Strings.keeping), findsOneWidget);
 
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -164,11 +174,12 @@ void main() {
   testWidgets('xóa xong thì nhóm rời danh sách, không cảnh báo xóa hết', (
     tester,
   ) async {
+    usePhoneScreen(tester);
     final library = FakePhotoLibrary(photos: threeSimilar());
     await tester.pumpWidget(keepbestApp(library));
     await scanLibrary(tester);
 
-    await tester.tap(find.text(Strings.deleteGroupButton(2)));
+    await tester.tap(find.byTooltip(Strings.deleteGroupButton(2)));
     await tester.pumpAndSettle();
 
     expect(find.byType(AlertDialog), findsNothing);
@@ -182,14 +193,15 @@ void main() {
   testWidgets('xóa hết: phải qua cảnh báo rồi mới tới hộp thoại hệ thống', (
     tester,
   ) async {
+    usePhoneScreen(tester);
     final library = FakePhotoLibrary(photos: threeSimilar());
     await tester.pumpWidget(keepbestApp(library));
     await scanLibrary(tester);
-    await tester.tap(find.text(Strings.selectAll));
+    await tester.tap(find.byTooltip(Strings.selectAll));
     await tester.pumpAndSettle();
     expect(find.text(Strings.nothingKept), findsOneWidget);
 
-    await tester.tap(find.text(Strings.deleteGroupButton(3)));
+    await tester.tap(find.byTooltip(Strings.deleteGroupButton(3)));
     await tester.pumpAndSettle();
     expect(find.text(Strings.deleteAllWarning(1, 3, 0)), findsOneWidget);
     await tester.tap(find.text(Strings.cancel));
@@ -197,10 +209,8 @@ void main() {
     expect(library.trashRequests, isEmpty);
     expect(find.byType(PhotoTile), findsNWidgets(3));
 
-    // Nút xóa chung ở cuối màn hình cũng phải cảnh báo.
-    await tester.tap(find.byType(FilledButton));
+    await tester.tap(find.byTooltip(Strings.deleteGroupButton(3)));
     await tester.pumpAndSettle();
-    expect(library.trashRequests, isEmpty);
     await tester.tap(find.text(Strings.deleteAllConfirm));
     await tester.pumpAndSettle();
     expect(library.trashRequests.single, hasLength(3));
@@ -211,12 +221,65 @@ void main() {
     expect(find.text(Strings.restore), findsNothing);
   });
 
-  testWidgets('giữ tất cả rồi đưa lại từ màn hình Đã xử lý', (tester) async {
+  testWidgets('nút xóa mọi nhóm ở cuối danh sách cũng phải cảnh báo', (
+    tester,
+  ) async {
+    usePhoneScreen(tester);
+    final library = FakePhotoLibrary(
+      photos: [
+        ...threeSimilar(),
+        for (var i = 0; i < 2; i++)
+          PhotoInfo(
+            id: 'b$i',
+            takenAt: DateTime(2025, 1, 1, 0, 0, 10 - i),
+            width: 300 + i,
+            height: 100,
+          ),
+      ],
+    );
+    await tester.pumpWidget(keepbestApp(library));
+    await scanLibrary(tester);
+    await tester.tap(find.byTooltip(Strings.selectAll).first);
+    await tester.pumpAndSettle();
+
+    final deleteAll = find.text(Strings.deleteButton(4, 4 << 20));
+    await tester.scrollUntilVisible(
+      deleteAll,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(deleteAll);
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.deleteAllWarning(1, 3, 0)), findsOneWidget);
+    expect(library.trashRequests, isEmpty);
+    await tester.tap(find.text(Strings.deleteAllConfirm));
+    await tester.pumpAndSettle();
+    expect(library.trashRequests.single, hasLength(4));
+  });
+
+  testWidgets('chạm dải ảnh nhỏ để chuyển ảnh đang xem', (tester) async {
+    usePhoneScreen(tester);
     await tester.pumpWidget(
       keepbestApp(FakePhotoLibrary(photos: threeSimilar())),
     );
     await scanLibrary(tester);
-    await tester.tap(find.text(Strings.keepAll));
+    await tester.tap(
+      find.descendant(of: tile(0), matching: find.byIcon(Icons.open_in_full)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel(RegExp('3/3\n')));
+    await tester.pumpAndSettle();
+    expect(find.text('3/3'), findsOneWidget);
+    expect(find.byTooltip(Strings.markedDelete), findsOneWidget);
+  });
+
+  testWidgets('giữ tất cả rồi đưa lại từ màn hình Đã xử lý', (tester) async {
+    usePhoneScreen(tester);
+    await tester.pumpWidget(
+      keepbestApp(FakePhotoLibrary(photos: threeSimilar())),
+    );
+    await scanLibrary(tester);
+    await tester.tap(find.byTooltip(Strings.keepAll));
     await tester.pumpAndSettle();
     expect(find.byType(PhotoTile), findsNothing);
 
@@ -243,6 +306,7 @@ void main() {
   testWidgets(
     'ảnh linh tinh: không chọn sẵn, chọn rồi hủy xóa, giữ lại, bỏ giữ',
     (tester) async {
+      usePhoneScreen(tester);
       final library = FakePhotoLibrary(photos: singles(), userConfirms: false);
       await tester.pumpWidget(keepbestApp(library));
       await scanLibrary(tester);
@@ -263,12 +327,12 @@ void main() {
       expect(library.trashRequests, isEmpty);
 
       // Chọn trong màn hình xem lớn, rồi chọn tất cả.
-      await tester.tap(find.byIcon(Icons.zoom_in).first);
+      await tester.tap(find.byIcon(Icons.open_in_full).first);
       await tester.pumpAndSettle();
       expect(find.byType(PhotoViewerPage), findsOneWidget);
-      await tester.tap(find.text(Strings.select));
+      await tester.tap(find.byTooltip(Strings.select));
       await tester.pumpAndSettle();
-      expect(find.text(Strings.selected), findsOneWidget);
+      expect(find.byTooltip(Strings.selected), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.text(Strings.selectedSummary(1, 1 << 20)), findsOneWidget);
@@ -354,12 +418,12 @@ void main() {
     expect(tester.takeException(), isNull);
     // Màn hình hẹp nên phần đầu trang cao, phải cuộn mới tới ảnh.
     await tester.scrollUntilVisible(
-      find.text(Strings.keptBefore),
+      find.byIcon(Icons.bookmark),
       100,
       scrollable: find.byType(Scrollable).first,
     );
     expect(tester.takeException(), isNull);
-    expect(find.text(Strings.keptBefore), findsOneWidget);
-    expect(find.text(Strings.newPhoto), findsNWidgets(2));
+    expect(find.byIcon(Icons.bookmark), findsOneWidget);
+    expect(find.byIcon(Icons.fiber_new), findsNWidgets(2));
   });
 }

@@ -15,17 +15,16 @@ abstract final class Strings {
   static const scan = 'Quét';
   static const rescan = 'Quét lại';
   static const intro =
-      'Tìm ảnh trùng và gần giống trong thư viện ảnh của bạn.\n'
-      'Ảnh chỉ được xử lý trên máy, không gửi đi đâu.';
+      'Dọn ảnh trùng và gần giống.\nMọi thứ chỉ xử lý trên máy.';
 
   static const preparing = 'Đang chuẩn bị…';
   static String scanning(int done, int total) =>
-      'Đã xử lý ${number(done)}/${number(total)} ảnh';
+      '${number(done)}/${number(total)} ảnh';
   static const stop = 'Dừng';
   static const stopping = 'Đang dừng…';
   static String stopped(int done, int total) =>
       'Đã dừng ở ${number(done)}/${number(total)} ảnh. '
-      'Bấm “Quét lại” để quét tiếp phần còn lại.';
+      'Bấm nút quét lại để tiếp tục.';
 
   static String get accessDenied =>
       'Keepbest cần quyền xem ảnh để tìm ảnh trùng. '
@@ -35,23 +34,17 @@ abstract final class Strings {
   static const chooseMore = 'Chọn thêm';
   static const scanFailed = 'Có lỗi khi quét ảnh. Bạn thử quét lại nhé.';
 
-  static String threshold(int value) => 'Ngưỡng giống nhau: $value';
+  static const thresholdTitle = 'Mức giống nhau';
   static const strict = 'Chặt';
   static const loose = 'Lỏng';
 
-  static String summary(int groups, int photos) =>
-      'Tìm thấy ${number(groups)} nhóm trong ${number(photos)} ảnh';
+  static const duplicatesTitle = 'Ảnh trùng';
+  static const canFree = 'Có thể dọn tới';
   static String unreadable(int count) =>
       '${number(count)} ảnh không đọc được, đã bỏ qua';
   static const noGroups =
-      'Không có ảnh nào giống nhau ở ngưỡng này. Thử kéo thanh trượt sang “Lỏng”.';
-  static const hint =
-      'Chạm vào ảnh để đổi giữa giữ và xóa. Chạm kính lúp ở góc để xem lớn.';
-  static const noGroupsLeft =
-      'Không còn nhóm nào cần duyệt ở ngưỡng này. '
-      'Các nhóm đã xong nằm trong mục “Đã xử lý”.';
-  static String groupTitle(int number, int photos) =>
-      'Nhóm $number · $photos ảnh';
+      'Không có ảnh nào giống nhau.\nThử chỉnh mức giống nhau sang “Lỏng”.';
+  static const noGroupsLeft = 'Xong rồi! Không còn nhóm nào cần duyệt.';
   static const keep = 'Giữ';
   static const delete = 'Xóa';
   static const suggested = 'Đề xuất';
@@ -60,8 +53,7 @@ abstract final class Strings {
   static const viewLarge = 'Xem lớn';
   static const keepAll = 'Giữ tất cả';
   static const selectAll = 'Chọn xóa hết';
-  static const nothingKept = 'Không giữ lại tấm nào trong nhóm này';
-  static const hasNewPhotos = 'Có ảnh mới giống các ảnh bạn đã chọn giữ';
+  static const nothingKept = 'Không giữ lại tấm nào';
   static String deleteGroupButton(int count) => 'Xóa $count ảnh';
 
   static String viewerPosition(int index, int total) => '$index/$total';
@@ -107,7 +99,7 @@ abstract final class Strings {
       '${value.day.toString().padLeft(2, '0')}/'
       '${value.month.toString().padLeft(2, '0')}/${value.year}';
 
-  static const junkTitle = 'Dọn ảnh linh tinh';
+  static const junkTitle = 'Ảnh linh tinh';
   static const junkIntro =
       'App chỉ gợi ý, không chọn sẵn ảnh nào. Không gồm ảnh yêu thích, ảnh bạn '
       'đã giữ và ảnh trong nhóm trùng chưa duyệt.';
@@ -118,7 +110,7 @@ abstract final class Strings {
   static String photosAndSize(int count, int bytes) =>
       '${photoCount(count)} · ${megabytes(bytes)} MB';
   static const junkEmpty = 'Không có ảnh nào trong mục này.';
-  static const junkHint = 'Chạm vào ảnh để chọn. Chạm kính lúp để xem lớn.';
+  static const junkHint = 'Chạm vào ảnh để chọn. Chạm góc ảnh để xem lớn.';
   static const selectAllPhotos = 'Chọn tất cả';
   static const deselectAll = 'Bỏ chọn';
   static const select = 'Chọn ảnh này';
@@ -157,8 +149,8 @@ abstract final class Strings {
   static String get deleteFailed => 'Không chuyển được ảnh vào $_trash.';
 
   static const videosTitle = 'Clip';
-  static const videosEntryHint = 'Clip nặng nhất, clip trùng và clip quá ngắn';
-  static const openVideos = 'Xem clip theo dung lượng';
+  static const videosEntryHint = 'Nặng, trùng, ngắn';
+  static const openVideos = 'Xem clip';
   static const videosBySize = 'Nặng nhất';
   static const videosDuplicate = 'Trùng y hệt';
   static const videosShort = 'Quá ngắn';
@@ -249,6 +241,18 @@ abstract final class Strings {
     return bytes < gigabyte
         ? '${megabytes(bytes)} MB'
         : '${(bytes / gigabyte).toStringAsFixed(2).replaceAll('.', ',')} GB';
+  }
+
+  /// Dung lượng tách thành số và đơn vị, để hiện số thật to.
+  static (String, String) sizeParts(int bytes) {
+    const megabyte = 1024 * 1024;
+    const gigabyte = 1024 * megabyte;
+    if (bytes >= gigabyte) {
+      return ((bytes / gigabyte).toStringAsFixed(1).replaceAll('.', ','), 'GB');
+    }
+    return bytes >= 10 * megabyte
+        ? ('${bytes ~/ megabyte}', 'MB')
+        : (megabytes(bytes), 'MB');
   }
 
   /// Số có dấu chấm ngăn cách hàng nghìn: 1200 → "1.200".

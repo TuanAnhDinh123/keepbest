@@ -5,12 +5,15 @@ import 'package:keepbest/data/analysis_cache.dart';
 import 'package:keepbest/data/photo_library.dart';
 import 'package:keepbest/data/resolved_store.dart';
 import 'package:keepbest/features/duplicates/delete_message.dart';
+import 'package:keepbest/features/duplicates/duplicate_group_card.dart';
 import 'package:keepbest/features/duplicates/duplicates_controller.dart';
 import 'package:keepbest/features/duplicates/photo_tile.dart';
 import 'package:keepbest/features/duplicates/photo_viewer_page.dart';
 import 'package:keepbest/features/duplicates/resolved_page.dart';
+import 'package:keepbest/features/duplicates/threshold_sheet.dart';
 import 'package:keepbest/features/junk/junk_page.dart';
 import 'package:keepbest/ui/app_colors.dart';
+import 'package:keepbest/ui/ring_gauge.dart';
 import 'package:keepbest/ui/strings.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -35,16 +38,11 @@ class DuplicatesPage extends StatefulWidget {
 }
 
 class _DuplicatesPageState extends State<DuplicatesPage> {
-  static const _maxThreshold = 20;
-
   late final _controller = DuplicatesController(
     widget.library,
     widget.cache,
     widget.resolvedStore,
   );
-
-  /// Giá trị tạm khi đang kéo thanh trượt, thả tay mới gom nhóm lại.
-  double? _draggedThreshold;
 
   @override
   void dispose() {
@@ -74,6 +72,13 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
               photo: photo,
             );
           },
+          markOf: (photo) {
+            final group = _controller.groupOf(photo.id);
+            if (group == null) return null;
+            return _controller.isSelected(group, photo)
+                ? const PhotoBadge.delete(size: 18)
+                : const PhotoBadge.keep(size: 18);
+          },
         ),
       ),
     );
@@ -100,6 +105,14 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
   void _openVideos() {
     Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: widget.buildVideosPage));
+  }
+
+  void _openThreshold() {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => ThresholdSheet(controller: _controller),
+    );
   }
 
   void _showMessage(String message) {
@@ -171,108 +184,137 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
     return ListenableBuilder(
       listenable: _controller,
       builder: (context, _) {
-        final done = _controller.phase == ScanPhase.done;
         return Scaffold(
           appBar: AppBar(
             title: const Text(Strings.appName),
             actions: [
-              if (done)
-                TextButton(
+              if (_controller.phase == ScanPhase.done)
+                IconButton(
                   onPressed: _controller.working ? null : _controller.scan,
-                  child: const Text(Strings.rescan),
+                  tooltip: Strings.rescan,
+                  icon: const Icon(Icons.refresh),
                 ),
               IconButton(
                 onPressed: _openResolved,
                 tooltip: Strings.resolvedTitle,
                 icon: const Icon(Icons.task_alt),
               ),
+              const SizedBox(width: 8),
             ],
           ),
           body: switch (_controller.phase) {
-            ScanPhase.idle => _buildMessage(Strings.intro),
+            ScanPhase.idle => _buildMessage(Icons.auto_awesome, Strings.intro),
             ScanPhase.denied => _buildMessage(
+              Icons.lock_outline,
               Strings.accessDenied,
               showSettings: true,
             ),
-            ScanPhase.failed => _buildMessage(Strings.scanFailed),
+            ScanPhase.failed => _buildMessage(
+              Icons.error_outline,
+              Strings.scanFailed,
+            ),
             ScanPhase.scanning => _buildProgress(),
             ScanPhase.done => _buildResults(),
           },
-          bottomNavigationBar: done && _controller.groups.isNotEmpty
-              ? _buildDeleteBar()
-              : null,
         );
       },
     );
   }
 
-  Widget _buildMessage(String message, {bool showSettings = false}) {
+  /// Bố cục chung khi chưa có kết quả: vòng ở giữa, chữ và nút bên dưới.
+  Widget _buildCentered(List<Widget> children) {
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(message, textAlign: TextAlign.center),
-            const SizedBox(height: 24),
-            FilledButton.icon(
-              onPressed: _controller.scan,
-              icon: const Icon(Icons.search),
-              label: const Text(Strings.scan),
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: _openVideos,
-              icon: const Icon(Icons.movie_outlined),
-              label: const Text(Strings.openVideos),
-            ),
-            if (showSettings)
-              TextButton(
-                onPressed: widget.library.openSettings,
-                child: const Text(Strings.openSettings),
-              ),
-          ],
-        ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: children),
       ),
     );
+  }
+
+  Widget _buildMessage(
+    IconData icon,
+    String message, {
+    bool showSettings = false,
+  }) {
+    return _buildCentered([
+      RingGauge(
+        segments: const [
+          (value: 7, color: AppColors.keep),
+          (value: 0, color: AppColors.junk),
+        ],
+        total: 10,
+        child: Icon(icon, size: 64, color: AppColors.text),
+      ),
+      const SizedBox(height: 28),
+      Text(
+        message,
+        textAlign: TextAlign.center,
+        style: const TextStyle(color: AppColors.textMuted, height: 1.5),
+      ),
+      const SizedBox(height: 28),
+      FilledButton.icon(
+        onPressed: _controller.scan,
+        style: FilledButton.styleFrom(minimumSize: const Size(200, 54)),
+        icon: const Icon(Icons.search),
+        label: const Text(Strings.scan),
+      ),
+      const SizedBox(height: 8),
+      TextButton.icon(
+        onPressed: _openVideos,
+        icon: const Icon(Icons.movie_outlined),
+        label: const Text(Strings.openVideos),
+      ),
+      if (showSettings)
+        TextButton(
+          onPressed: widget.library.openSettings,
+          child: const Text(Strings.openSettings),
+        ),
+    ]);
   }
 
   Widget _buildProgress() {
     final total = _controller.totalCount;
     final scanned = _controller.scannedCount;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            LinearProgressIndicator(value: total == 0 ? null : scanned / total),
-            const SizedBox(height: 16),
-            Text(
-              total == 0 ? Strings.preparing : Strings.scanning(scanned, total),
-            ),
-            const SizedBox(height: 16),
-            OutlinedButton.icon(
-              onPressed: _controller.stopRequested
-                  ? null
-                  : _controller.stopScan,
-              icon: const Icon(Icons.stop),
-              label: Text(
-                _controller.stopRequested ? Strings.stopping : Strings.stop,
-              ),
-            ),
-          ],
+    return _buildCentered([
+      RingGauge(
+        segments: [(value: scanned, color: AppColors.keep)],
+        total: total,
+        child: Text(
+          total == 0 ? '…' : '${scanned * 100 ~/ total}%',
+          style: _bigNumber,
         ),
       ),
-    );
+      const SizedBox(height: 24),
+      Text(
+        total == 0 ? Strings.preparing : Strings.scanning(scanned, total),
+        style: const TextStyle(color: AppColors.textMuted),
+      ),
+      const SizedBox(height: 24),
+      OutlinedButton.icon(
+        onPressed: _controller.stopRequested ? null : _controller.stopScan,
+        icon: const Icon(Icons.stop),
+        label: Text(
+          _controller.stopRequested ? Strings.stopping : Strings.stop,
+        ),
+      ),
+    ]);
   }
+
+  static const _bigNumber = TextStyle(
+    fontSize: 44,
+    height: 1.1,
+    fontWeight: FontWeight.w700,
+  );
 
   /// Phần đầu trang cuộn cùng danh sách, để màn hình nhỏ vẫn đủ chỗ xem ảnh.
   Widget _buildResults() {
     final groups = _controller.groups;
     return CustomScrollView(
       slivers: [
-        SliverToBoxAdapter(child: _buildHeader()),
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          sliver: SliverToBoxAdapter(child: _buildHeader()),
+        ),
         if (groups.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,
@@ -284,17 +326,17 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
                       ? Strings.noGroups
                       : Strings.noGroupsLeft,
                   textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppColors.textMuted),
                 ),
               ),
             ),
           )
         else
           SliverPadding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             sliver: SliverList.builder(
               itemCount: groups.length,
-              itemBuilder: (context, index) =>
-                  _buildGroup(index + 1, groups[index]),
+              itemBuilder: (context, index) => _buildGroup(groups[index]),
               // Khi một nhóm bị bỏ khỏi danh sách, các nhóm còn lại giữ
               // nguyên trạng thái (không tải lại thumbnail).
               findChildIndexCallback: (key) {
@@ -305,202 +347,209 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
               },
             ),
           ),
+        // Xóa mọi nhóm một lượt chỉ hợp lý khi đã xem hết, nên để ở cuối.
+        if (groups.length > 1) SliverToBoxAdapter(child: _buildDeleteAll()),
+        SliverPadding(
+          padding: EdgeInsets.only(
+            bottom: 16 + MediaQuery.paddingOf(context).bottom,
+          ),
+        ),
       ],
     );
   }
 
   Widget _buildHeader() {
     final groups = _controller.groups;
+    final notes = [
+      if (_controller.scannedCount < _controller.totalCount)
+        Strings.stopped(_controller.scannedCount, _controller.totalCount),
+      if (_controller.unreadableCount > 0)
+        Strings.unreadable(_controller.unreadableCount),
+      if (_controller.resolvedLoadFailed) Strings.resolvedLoadFailed,
+    ];
+    final junk = [
+      for (final category in JunkCategory.values)
+        ..._controller.junkIn(category),
+    ];
     return Column(
       children: [
         if (_controller.limitedAccess) _buildLimitedAccessNotice(),
-        _buildJunkEntry(),
-        ListTile(
-          leading: const Icon(Icons.movie_outlined),
-          title: const Text(Strings.videosTitle),
-          subtitle: const Text(Strings.videosEntryHint),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: _openVideos,
-        ),
-        _buildThresholdSlider(),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Text(
-            [
-              if (_controller.scannedCount < _controller.totalCount)
-                Strings.stopped(
-                  _controller.scannedCount,
-                  _controller.totalCount,
+        const SizedBox(height: 8),
+        _buildRing(totalBytes(_controller.selectedPhotos), totalBytes(junk)),
+        const SizedBox(height: 20),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _EntryCard(
+                  icon: Icons.cleaning_services_outlined,
+                  color: AppColors.junk,
+                  title: Strings.junkTitle,
+                  subtitle: Strings.photosAndSize(
+                    junk.length,
+                    totalBytes(junk),
+                  ),
+                  onTap: _openJunk,
                 ),
-              Strings.summary(groups.length, _controller.scannedCount),
-              if (_controller.unreadableCount > 0)
-                Strings.unreadable(_controller.unreadableCount),
-              if (_controller.resolvedLoadFailed) Strings.resolvedLoadFailed,
-              if (groups.isNotEmpty) Strings.hint,
-            ].join('\n'),
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _EntryCard(
+                  icon: Icons.movie_outlined,
+                  color: AppColors.newPhoto,
+                  title: Strings.videosTitle,
+                  subtitle: Strings.videosEntryHint,
+                  onTap: _openVideos,
+                ),
+              ),
+            ],
           ),
+        ),
+        if (notes.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(
+              notes.join('\n'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 13, color: AppColors.textMuted),
+            ),
+          ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: Text.rich(
+                TextSpan(
+                  text: Strings.duplicatesTitle,
+                  children: [
+                    TextSpan(
+                      text: '  ${Strings.number(groups.length)}',
+                      style: const TextStyle(color: AppColors.keep),
+                    ),
+                  ],
+                ),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            IconButton(
+              onPressed: _openThreshold,
+              tooltip: Strings.thresholdTitle,
+              icon: const Icon(Icons.tune),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+      ],
+    );
+  }
+
+  Widget _buildRing(int duplicateBytes, int junkBytes) {
+    final (value, unit) = Strings.sizeParts(duplicateBytes + junkBytes);
+    return RingGauge(
+      segments: [
+        (value: duplicateBytes, color: AppColors.keep),
+        (value: junkBytes, color: AppColors.junk),
+      ],
+      total: duplicateBytes + junkBytes,
+      child: Column(
+        children: [
+          const Text(
+            Strings.canFree,
+            style: TextStyle(fontSize: 13, color: AppColors.textMuted),
+          ),
+          Text(value, style: _bigNumber),
+          Text(unit, style: const TextStyle(fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLimitedAccessNotice() {
+    return Row(
+      children: [
+        const Expanded(child: Text(Strings.limitedAccess)),
+        TextButton(
+          onPressed: _controller.working ? null : _chooseMorePhotos,
+          child: const Text(Strings.chooseMore),
         ),
       ],
     );
   }
 
-  Widget _buildLimitedAccessNotice() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        children: [
-          const Expanded(child: Text(Strings.limitedAccess)),
-          TextButton(
-            onPressed: _controller.working ? null : _chooseMorePhotos,
-            child: const Text(Strings.chooseMore),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildJunkEntry() {
-    final photos = [
-      for (final category in JunkCategory.values)
-        ..._controller.junkIn(category),
-    ];
-    return ListTile(
-      leading: const Icon(Icons.cleaning_services_outlined),
-      title: const Text(Strings.junkTitle),
-      subtitle: Text(Strings.photosAndSize(photos.length, totalBytes(photos))),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: _openJunk,
-    );
-  }
-
-  Widget _buildThresholdSlider() {
-    final value = _draggedThreshold ?? _controller.threshold.toDouble();
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: Column(
-        children: [
-          Text(Strings.threshold(value.round())),
-          Row(
-            children: [
-              const Text(Strings.strict),
-              Expanded(
-                child: Slider(
-                  value: value,
-                  max: _maxThreshold.toDouble(),
-                  divisions: _maxThreshold,
-                  label: '${value.round()}',
-                  onChanged: _controller.working
-                      ? null
-                      : (value) => setState(() => _draggedThreshold = value),
-                  onChangeEnd: (value) {
-                    setState(() => _draggedThreshold = null);
-                    _controller.setThreshold(value.round());
-                  },
-                ),
-              ),
-              const Text(Strings.loose),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
   static Key _groupKey(DuplicateGroup group) => ValueKey(group.photos.first.id);
 
-  Widget _buildGroup(int number, DuplicateGroup group) {
-    final selected = _controller.selectedIn(group);
-    return Padding(
+  Widget _buildGroup(DuplicateGroup group) {
+    return DuplicateGroupCard(
       key: _groupKey(group),
-      padding: const EdgeInsets.only(bottom: 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  Strings.groupTitle(number, group.photos.length),
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-              TextButton.icon(
-                onPressed: selected.isEmpty || _controller.busy
-                    ? null
-                    : () => _delete(group),
-                style: TextButton.styleFrom(foregroundColor: AppColors.delete),
-                icon: const Icon(Icons.delete_outline),
-                label: Text(Strings.deleteGroupButton(selected.length)),
-              ),
-            ],
-          ),
-          Wrap(
-            spacing: 8,
-            children: [
-              OutlinedButton(
-                onPressed: _controller.busy ? null : () => _keepAll(group),
-                child: const Text(Strings.keepAll),
-              ),
-              OutlinedButton(
-                onPressed: _controller.busy
-                    ? null
-                    : () => _controller.selectAll(group),
-                child: const Text(Strings.selectAll),
-              ),
-            ],
-          ),
-          if (group.photos.any(_controller.wasKept))
-            const Text(Strings.hasNewPhotos),
-          if (_controller.isAllSelected(group))
-            const Text(
-              Strings.nothingKept,
-              style: TextStyle(
-                color: AppColors.delete,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          const SizedBox(height: 4),
-          GridView.count(
-            crossAxisCount: 3,
-            mainAxisSpacing: 4,
-            crossAxisSpacing: 4,
-            shrinkWrap: true,
-            padding: EdgeInsets.zero,
-            physics: const NeverScrollableScrollPhysics(),
-            children: [
-              for (final (index, photo) in group.photos.indexed)
-                PhotoTile(
-                  key: ValueKey(photo.id),
-                  library: widget.library,
-                  photo: photo,
-                  isSelected: _controller.isSelected(group, photo),
-                  isSuggested: photo.id == group.suggested.id,
-                  isNew: _controller.isNew(group, photo),
-                  wasKept: _controller.wasKept(photo),
-                  onOpen: () => _openViewer(group, index),
-                  onToggle: () => _controller.toggle(group, photo),
-                ),
-            ],
-          ),
-        ],
-      ),
+      controller: _controller,
+      library: widget.library,
+      group: group,
+      onOpen: (index) => _openViewer(group, index),
+      onKeepAll: () => _keepAll(group),
+      onDelete: () => _delete(group),
     );
   }
 
-  Widget _buildDeleteBar() {
+  Widget _buildDeleteAll() {
     final selected = _controller.selectedPhotos;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: FilledButton.icon(
-          onPressed: selected.isEmpty || _controller.busy ? null : _delete,
-          icon: const Icon(Icons.delete_outline),
-          label: Text(
-            selected.isEmpty
-                ? Strings.nothingSelected
-                : Strings.deleteButton(selected.length, totalBytes(selected)),
+    return Center(
+      child: TextButton.icon(
+        onPressed: selected.isEmpty || _controller.busy ? null : _delete,
+        style: TextButton.styleFrom(foregroundColor: AppColors.delete),
+        icon: const Icon(Icons.delete_outline),
+        label: Text(
+          selected.isEmpty
+              ? Strings.nothingSelected
+              : Strings.deleteButton(selected.length, totalBytes(selected)),
+        ),
+      ),
+    );
+  }
+}
+
+/// Lối vào một mục dọn dẹp khác, nằm dưới vòng dung lượng.
+class _EntryCard extends StatelessWidget {
+  const _EntryCard({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: EdgeInsets.zero,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, color: color),
+              const SizedBox(height: 10),
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ],
           ),
         ),
       ),
