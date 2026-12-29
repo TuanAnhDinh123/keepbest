@@ -39,6 +39,9 @@ dependencies:
   sqflite: ^2.4.8
   video_player: ^2.14.1
   crypto: ^3.0.8
+  # Cố định đúng phiên bản đã chép thử, vì thư viện còn mới và đổi nhanh.
+  dart_smb2: 0.8.2
+  flutter_secure_storage: ^11.2.0
 
 dev_dependencies:
   flutter_test:
@@ -65,6 +68,7 @@ flutter:
 
   assets:
     - assets/fonts/OFL.txt
+    - assets/licenses/
   fonts:
     - family: BeVietnamPro
       fonts:

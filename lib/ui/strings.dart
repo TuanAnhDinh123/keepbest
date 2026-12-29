@@ -222,6 +222,67 @@ abstract final class Strings {
   static const videosDeleteCancelled = 'Đã hủy, không có clip nào bị xóa.';
   static String get videosDeleteFailed => 'Không chuyển được clip vào $_trash.';
 
+  static const sendToPc = 'Chuyển sang PC';
+  static const pcUnsupported =
+      'Chuyển sang PC cần Android 11 trở lên, để clip đã xóa còn khôi phục được.';
+  static const pcSettingsTitle = 'Kết nối PC';
+  static const pcSettingsHint =
+      'Điện thoại và PC phải cùng mạng Wi-Fi. App chỉ gửi clip tới địa chỉ bạn '
+      'nhập ở đây, không gửi lên Internet. Mật khẩu được mã hóa và chỉ lưu trên '
+      'máy này.';
+  static const pcHost = 'Địa chỉ PC';
+  static const pcHostHint = 'Ví dụ 192.168.1.10';
+  static const pcShare = 'Tên thư mục share';
+  static const pcShareHint = 'Ví dụ Clip';
+  static const pcUser = 'Tài khoản trên PC';
+  static const pcPassword = 'Mật khẩu';
+  static const showPassword = 'Hiện mật khẩu';
+  static const hidePassword = 'Ẩn mật khẩu';
+  static const fieldRequired = 'Bạn chưa nhập ô này';
+  static const pcCheckAndSave = 'Kiểm tra và lưu';
+  static const pcConnected = 'Đã kết nối được PC và lưu lại.';
+  static const pcSaveFailed = 'Kết nối được nhưng không lưu lại được.';
+
+  static const transferPreparing = 'Đang kết nối PC…';
+  static String transferClip(int number, int total) => 'Clip $number/$total';
+  static const transferCopying = 'Đang chép';
+  static const transferVerifying = 'Đang so bản trên PC với bản gốc';
+  static String transferBytes(int done, int total) =>
+      '${megabytes(done)}/${megabytes(total)} MB';
+  static const transferKeepOpen =
+      'Giữ app mở cho tới khi xong. Clip trên điện thoại chưa bị xóa.';
+  static String transferDone(int count, int bytes) => count == 0
+      ? 'Chưa chép được clip nào.'
+      : 'Đã chép ${videoCount(count)} (${fileSize(bytes)}) sang PC, bản chép '
+            'giống hệt bản gốc.';
+  static String transferNotCopied(int count) =>
+      '${videoCount(count)} chưa chép, vẫn còn trên điện thoại.';
+  static const transferLostLocation =
+      'Bản chép không có vị trí quay, vì bạn chưa cho phép app đọc vị trí. Xóa '
+      'clip trên điện thoại là mất hẳn thông tin này.';
+  static const transferOnlyCopy =
+      'Xóa xong thì PC là nơi duy nhất còn clip. Clip quan trọng thì nên chép '
+      'thêm một bản ra ổ khác.';
+  static String deleteCopied(int count) =>
+      'Xóa ${videoCount(count)} trên điện thoại';
+  static const keepOnPhone = 'Chưa xóa';
+  static const editPcSettings = 'Sửa thông tin kết nối';
+
+  static const pcUnreachable =
+      'Không kết nối được PC. Kiểm tra PC đang bật, cùng mạng Wi-Fi và địa chỉ '
+      'IP không đổi.';
+  static const pcWrongPassword = 'Sai tài khoản hoặc mật khẩu.';
+  static const pcShareNotFound =
+      'Không thấy thư mục share. Kiểm tra lại tên thư mục.';
+  static const pcNoPermission =
+      'PC không cho ghi vào thư mục này. Kiểm tra tài khoản đã có quyền '
+      'Read/Write.';
+  static const pcDiskFull = 'Ổ đĩa trên PC không đủ chỗ.';
+  static const transferMismatch =
+      'Bản chép không giống bản gốc nên đã bỏ. Bạn thử chép lại nhé.';
+  static const transferUnreadable = 'Không đọc được clip trên điện thoại.';
+  static const transferOther = 'Có lỗi khi chép. Bạn thử lại nhé.';
+
   /// Thời lượng clip: 75 giây → "1:15", 1 giờ → "1:00:00".
   static String videoDuration(Duration? value) {
     if (value == null) return 'Không rõ thời lượng';

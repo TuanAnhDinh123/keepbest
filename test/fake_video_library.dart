@@ -20,6 +20,7 @@ class FakeVideoLibrary implements VideoLibrary {
   List<VideoInfo> videos;
   final Map<String, int> sizes;
   final Map<String, String> contents;
+  Map<String, String> paths = {};
   bool userConfirms = true;
   bool hasTrash = true;
   Set<String> untrashableIds = {};
@@ -67,6 +68,9 @@ class FakeVideoLibrary implements VideoLibrary {
 
   @override
   Future<Uri?> playableUri(String id) async => null;
+
+  @override
+  Future<String?> originalPath(String id) async => paths[id];
 
   @override
   void releasePlayable(String id) {}

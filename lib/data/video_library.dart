@@ -36,6 +36,9 @@ abstract interface class VideoLibrary implements ThumbnailSource {
   /// Dọn bản sao tạm (nếu có) của clip vừa xem.
   void releasePlayable(String id);
 
+  /// Đường dẫn file gốc để chép sang PC, `null` nếu không đọc thẳng được.
+  Future<String?> originalPath(String id);
+
   /// Clip đã xóa có khôi phục được không, giống như với ảnh.
   Future<bool> supportsTrash();
 
@@ -185,6 +188,13 @@ class DeviceVideoLibrary implements VideoLibrary {
 
   @override
   void releasePlayable(String id) => _copies.release(id);
+
+  @override
+  Future<String?> originalPath(String id) async {
+    // Android 10 trở xuống và iOS phải chép clip ra bộ nhớ của app mới đọc được.
+    if (!Platform.isAndroid || !await supportsTrash()) return null;
+    return (await _videoWithId(id).originFile)?.path;
+  }
 
   @override
   Future<Uint8List?> loadThumbnail(String id, {bool large = false}) =>
