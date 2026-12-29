@@ -95,7 +95,8 @@ class SmbPcTransfer implements PcTransfer {
     Smb2Pool? pool;
     try {
       pool = await _connect(share);
-      final name = '.keepbest-${Random().nextInt(1 << 32)}.tmp';
+      await _openFolder(pool, share);
+      final name = share.pathOf('.keepbest-${Random().nextInt(1 << 32)}.tmp');
       await pool.writeFile(name, Uint8List.fromList([1]));
       await pool.deleteFile(name);
     } on Smb2Exception catch (error) {
@@ -164,10 +165,11 @@ Future<void> _sendInIsolate((SendPort, PcShare, List<String>) request) async {
   TransferException? failure;
   try {
     pool = await _connect(share, token);
+    await _openFolder(pool, share, token);
     for (final (index, path) in paths.indexed) {
       if (token.isCancelled) break;
       try {
-        await _sendOne(pool, index, File(path), token, port);
+        await _sendOne(pool, share, index, File(path), token, port);
         port.send(ClipCopied(index));
       } catch (error) {
         if (error is Smb2Exception && error.isCancelled) break;
@@ -187,8 +189,19 @@ Future<void> _sendInIsolate((SendPort, PcShare, List<String>) request) async {
   port.send(failure);
 }
 
+/// Tạo thư mục con nếu chưa có.
+Future<void> _openFolder(
+  Smb2Pool pool,
+  PcShare share, [
+  Smb2CancelToken? token,
+]) async {
+  if (share.folder.isEmpty) return;
+  await pool.mkdir(share.folder, recursive: true, cancelToken: token);
+}
+
 Future<void> _sendOne(
   Smb2Pool pool,
+  PcShare share,
   int index,
   File file,
   Smb2CancelToken token,
@@ -211,13 +224,13 @@ Future<void> _sendOne(
   final original = windowsFileName(file.uri.pathSegments.last);
   // Tên đã có trên PC: nếu chính là clip này (lần trước chép xong mà chưa xóa)
   // thì thôi, nếu là file khác thì lấy tên mới.
-  var name = original;
+  var name = share.pathOf(original);
   for (var copy = 1; await pool.exists(name, cancelToken: token); copy++) {
     if (await matches(name)) return;
-    name = numberedFileName(original, copy + 1);
+    name = share.pathOf(numberedFileName(original, copy + 1));
   }
 
-  await _removeLeftovers(pool, name, token);
+  await _removeLeftovers(pool, share, name, token);
   final space = await pool.statvfs('', cancelToken: token);
   if (space.availableBlocks * space.fragmentSize < size) {
     throw const TransferException(TransferError.diskFull);
@@ -242,14 +255,19 @@ Future<void> _sendOne(
 /// tên bản dở là `<tên>.part-<mã>`. Không xóa được thì thôi, chỉ tốn chỗ.
 Future<void> _removeLeftovers(
   Smb2Pool pool,
+  PcShare share,
   String name,
   Smb2CancelToken token,
 ) async {
   final leftover = RegExp('^${RegExp.escape(name)}\\.part-[0-9a-f]{16}\$');
-  for (final entry in await pool.listDirectory('', cancelToken: token)) {
-    if (!leftover.hasMatch(entry.name)) continue;
+  for (final entry in await pool.listDirectory(
+    share.folder,
+    cancelToken: token,
+  )) {
+    final path = share.pathOf(entry.name);
+    if (!leftover.hasMatch(path)) continue;
     try {
-      await pool.deleteFile(entry.name, cancelToken: token);
+      await pool.deleteFile(path, cancelToken: token);
     } on Smb2Exception catch (error) {
       if (error.isCancelled || error.isNetworkFailure) rethrow;
     }

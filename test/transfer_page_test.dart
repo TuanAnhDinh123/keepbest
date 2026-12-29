@@ -17,6 +17,7 @@ const _share = PcShare(
   share: 'Clip',
   user: 'dienthoai',
   password: 'mk',
+  folder: 'android',
 );
 
 void main() {
@@ -143,7 +144,7 @@ void main() {
     tester,
   ) async {
     tester.view
-      ..physicalSize = const Size(320, 900)
+      ..physicalSize = const Size(320, 1000)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     store.saved = null;
@@ -158,9 +159,9 @@ void main() {
     expect(transfer.checked, isEmpty);
 
     final fields = find.byType(TextFormField);
-    await tester.enterText(fields.at(0), r'\\192.168.1.10\Clip');
-    await tester.enterText(fields.at(2), 'dienthoai');
-    await tester.enterText(fields.at(3), 'mk');
+    await tester.enterText(fields.at(0), r'\\192.168.1.10\Clip\android');
+    await tester.enterText(fields.at(3), 'dienthoai');
+    await tester.enterText(fields.at(4), 'mk');
     await tester.tap(find.text(Strings.pcCheckAndSave));
     await tester.pumpAndSettle();
     expect(find.text(Strings.pcWrongPassword), findsOneWidget);

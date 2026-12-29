@@ -20,6 +20,7 @@ class _PcSettingsPageState extends State<PcSettingsPage> {
   final _form = GlobalKey<FormState>();
   final _host = TextEditingController();
   final _share = TextEditingController();
+  final _folder = TextEditingController();
   final _user = TextEditingController();
   final _password = TextEditingController();
   bool _checking = false;
@@ -36,26 +37,31 @@ class _PcSettingsPageState extends State<PcSettingsPage> {
     final saved = await widget.services.store.load();
     if (saved == null || !mounted) return;
     // Không đè lên chữ người dùng đã kịp gõ.
-    if ([_host, _share, _user, _password].any((c) => c.text.isNotEmpty)) return;
+    final fields = [_host, _share, _folder, _user, _password];
+    if (fields.any((field) => field.text.isNotEmpty)) return;
     _host.text = saved.host;
     _share.text = saved.share;
+    _folder.text = saved.folder;
     _user.text = saved.user;
     _password.text = saved.password;
   }
 
   @override
   void dispose() {
-    for (final controller in [_host, _share, _user, _password]) {
+    for (final controller in [_host, _share, _folder, _user, _password]) {
       controller.dispose();
     }
     super.dispose();
   }
 
   Future<void> _checkAndSave() async {
-    // Dán cả `\\192.168.1.10\Clip` vào ô địa chỉ cũng được.
+    // Dán cả `\\192.168.1.10\Clip\android` vào ô địa chỉ cũng được.
     final address = parseShareAddress(_host.text);
     _host.text = address.host;
-    if (address.share case final name?) _share.text = name;
+    if (address.share case final name?) {
+      _share.text = name;
+      _folder.text = address.folder;
+    }
     if (!_form.currentState!.validate()) return;
 
     final share = PcShare(
@@ -63,6 +69,7 @@ class _PcSettingsPageState extends State<PcSettingsPage> {
       share: _share.text.trim(),
       user: _user.text.trim(),
       password: _password.text,
+      folder: splitPath(_folder.text).join('/'),
     );
     setState(() {
       _checking = true;
@@ -104,6 +111,12 @@ class _PcSettingsPageState extends State<PcSettingsPage> {
             const SizedBox(height: 16),
             _buildField(_host, Strings.pcHost, hint: Strings.pcHostHint),
             _buildField(_share, Strings.pcShare, hint: Strings.pcShareHint),
+            _buildField(
+              _folder,
+              Strings.pcFolder,
+              hint: Strings.pcFolderHint,
+              required: false,
+            ),
             _buildField(_user, Strings.pcUser),
             _buildField(
               _password,
@@ -147,6 +160,7 @@ class _PcSettingsPageState extends State<PcSettingsPage> {
     String label, {
     String? hint,
     bool obscure = false,
+    bool required = true,
     Widget? suffix,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 16),
@@ -162,8 +176,9 @@ class _PcSettingsPageState extends State<PcSettingsPage> {
         suffixIcon: suffix,
         border: const OutlineInputBorder(),
       ),
-      validator: (value) =>
-          (value ?? '').trim().isEmpty ? Strings.fieldRequired : null,
+      validator: (value) => required && (value ?? '').trim().isEmpty
+          ? Strings.fieldRequired
+          : null,
     ),
   );
 }

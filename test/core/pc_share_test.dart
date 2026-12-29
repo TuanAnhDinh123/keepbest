@@ -6,19 +6,26 @@ void main() {
     expect(parseShareAddress(' 192.168.1.10 '), (
       host: '192.168.1.10',
       share: null,
+      folder: '',
     ));
     for (final input in [
       r'\\192.168.1.10\Clip',
       'smb://192.168.1.10/Clip/',
-      'SMB://192.168.1.10/Clip/con',
       '192.168.1.10/Clip',
     ]) {
       expect(parseShareAddress(input), (
         host: '192.168.1.10',
         share: 'Clip',
+        folder: '',
       ), reason: input);
     }
-    expect(parseShareAddress(' '), (host: '', share: null));
+    expect(parseShareAddress(' '), (host: '', share: null, folder: ''));
+    expect(parseShareAddress(r'\\192.168.1.10\Clip\điện thoại\android\'), (
+      host: '192.168.1.10',
+      share: 'Clip',
+      folder: 'điện thoại/android',
+    ));
+    expect(splitPath(r'..\android/'), ['android']);
   });
 
   test('tên file hợp với Windows', () {
@@ -37,7 +44,14 @@ void main() {
   });
 
   test('lưu rồi đọc lại, dữ liệu hỏng thì bỏ qua', () {
-    const share = PcShare(host: 'h', share: 's', user: 'u', password: 'p');
+    const share = PcShare(
+      host: 'h',
+      share: 's',
+      user: 'u',
+      password: 'p',
+      folder: 'f',
+    );
+    expect(PcShare.fromJson({...share.toJson()}..remove('folder'))?.folder, '');
     expect(PcShare.fromJson(share.toJson())?.toJson(), share.toJson());
     expect(PcShare.fromJson({'host': 'h'}), isNull);
     expect(PcShare.fromJson('hỏng'), isNull);

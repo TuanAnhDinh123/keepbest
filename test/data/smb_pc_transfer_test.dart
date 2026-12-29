@@ -17,7 +17,13 @@ import 'package:keepbest/data/pc_transfer.dart';
 void main() {
   final env = Platform.environment;
   final address = parseShareAddress(env['KEEPBEST_SMB'] ?? '');
-  PcShare share({String? name, String? password, String? host}) => PcShare(
+  PcShare share({
+    String? name,
+    String? password,
+    String? host,
+    String folder = '',
+  }) => PcShare(
+    folder: folder,
     host: host ?? address.host,
     share: name ?? address.share ?? '',
     user: env['KEEPBEST_SMB_USER'] ?? '',
@@ -102,6 +108,23 @@ void main() {
       final again = await send(paths);
       expect(again.whereType<ClipCopied>(), hasLength(3));
       expect(namesOnPc(), hasLength(3));
+    });
+
+    test('chép vào thư mục con, chưa có thì tạo', () async {
+      final target = share(folder: 'dien thoai/android');
+      await transfer.check(target);
+      final path = clip('a.mp4', 10);
+      for (var i = 0; i < 2; i++) {
+        final events = await transfer.send(target, [
+          path,
+        ], cancelled: Completer<void>().future).toList();
+        expect(events.whereType<ClipCopied>(), hasLength(1));
+      }
+      final copies = Directory('${onPc.path}/dien thoai/android').listSync();
+      expect(
+        (copies.single as File).readAsBytesSync(),
+        File(path).readAsBytesSync(),
+      );
     });
 
     test('trùng tên nhưng khác nội dung thì không ghi đè', () async {

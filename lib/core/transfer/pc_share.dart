@@ -5,6 +5,7 @@ class PcShare {
     required this.share,
     required this.user,
     required this.password,
+    this.folder = '',
   });
 
   /// Địa chỉ IP hoặc tên máy, có thể kèm cổng: `192.168.1.10:445`.
@@ -13,41 +14,63 @@ class PcShare {
   final String user;
   final String password;
 
+  /// Thư mục con trong [share], ví dụ `android` hoặc `dien thoai/android`. Rỗng
+  /// thì chép thẳng vào [share].
+  final String folder;
+
+  /// Đường dẫn của file [name], tính từ [share].
+  String pathOf(String name) => folder.isEmpty ? name : '$folder/$name';
+
   Map<String, String> toJson() => {
     'host': host,
     'share': share,
     'user': user,
     'password': password,
+    'folder': folder,
   };
 
   /// `null` nếu dữ liệu thiếu hoặc sai kiểu.
   static PcShare? fromJson(Object? json) => switch (json) {
     {
-      'host': final String host,
-      'share': final String share,
-      'user': final String user,
-      'password': final String password,
-    } =>
-      PcShare(host: host, share: share, user: user, password: password),
+          'host': final String host,
+          'share': final String share,
+          'user': final String user,
+          'password': final String password,
+        } &&
+        final Map<Object?, Object?> json =>
+      PcShare(
+        host: host,
+        share: share,
+        user: user,
+        password: password,
+        folder: switch (json['folder']) {
+          final String folder => folder,
+          _ => '',
+        },
+      ),
     _ => null,
   };
 }
 
 /// Tách địa chỉ người dùng gõ hoặc dán vào. Nhận cả `192.168.1.10`,
-/// `\\192.168.1.10\Clip` và `smb://192.168.1.10/Clip`.
-({String host, String? share}) parseShareAddress(String input) {
-  final parts = input
-      .trim()
-      .replaceFirst(RegExp('^smb:', caseSensitive: false), '')
-      .split(RegExp(r'[\\/]+'))
-      .map((part) => part.trim())
-      .where((part) => part.isNotEmpty)
-      .toList();
+/// `\\192.168.1.10\Clip\android` và `smb://192.168.1.10/Clip`.
+({String host, String? share, String folder}) parseShareAddress(String input) {
+  final parts = splitPath(
+    input.trim().replaceFirst(RegExp('^smb:', caseSensitive: false), ''),
+  );
   return (
     host: parts.isEmpty ? '' : parts.first,
     share: parts.length > 1 ? parts[1] : null,
+    folder: parts.skip(2).join('/'),
   );
 }
+
+/// Các phần của một đường dẫn, gõ `/` hay `\` đều được.
+List<String> splitPath(String path) => path
+    .split(RegExp(r'[\\/]+'))
+    .map((part) => part.trim())
+    .where((part) => part.isNotEmpty && part != '.' && part != '..')
+    .toList();
 
 const _maxNameLength = 200;
 

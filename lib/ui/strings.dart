@@ -234,6 +234,8 @@ abstract final class Strings {
   static const pcHostHint = 'Ví dụ 192.168.1.10';
   static const pcShare = 'Tên thư mục share';
   static const pcShareHint = 'Ví dụ Clip';
+  static const pcFolder = 'Thư mục con (có thể bỏ trống)';
+  static const pcFolderHint = 'Ví dụ android';
   static const pcUser = 'Tài khoản trên PC';
   static const pcPassword = 'Mật khẩu';
   static const showPassword = 'Hiện mật khẩu';
