@@ -205,11 +205,16 @@ class VideosController extends ChangeNotifier {
   }
 
   /// Chuyển các clip đang chọn vào thùng rác, hệ thống sẽ hỏi xác nhận một lần.
-  Future<VideoDeleteOutcome> deleteSelected() async {
+  Future<VideoDeleteOutcome> deleteSelected() => _delete(selectedVideos);
+
+  /// Như [deleteSelected], cho các clip đã có bản kiểm tra khớp trên PC.
+  Future<VideoDeleteOutcome> deleteCopied(Set<String> ids) =>
+      _delete(_videos.where((video) => ids.contains(video.id)).toList());
+
+  Future<VideoDeleteOutcome> _delete(List<VideoInfo> selected) async {
     VideoDeleteOutcome nothing(DeleteResult result) =>
         (result: result, deleted: const [], failedCount: 0);
 
-    final selected = selectedVideos;
     if (selected.isEmpty || busy) return nothing(DeleteResult.cancelled);
     _working = true;
     _notify();

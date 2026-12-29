@@ -1,3 +1,4 @@
+import 'package:keepbest/core/transfer/pc_share.dart';
 import 'package:keepbest/core/videos/video_info.dart';
 import 'package:keepbest/core/videos/video_suggestions.dart';
 import 'package:keepbest/data/analysis_cache.dart';
@@ -5,6 +6,9 @@ import 'package:keepbest/data/resolved_store.dart';
 import 'package:keepbest/data/video_library.dart';
 import 'package:keepbest/features/duplicates/duplicates_controller.dart'
     show DeleteResult;
+import 'package:keepbest/features/transfer/pc_services.dart';
+import 'package:keepbest/features/transfer/pc_settings_page.dart';
+import 'package:keepbest/features/transfer/transfer_page.dart';
 import 'package:keepbest/features/videos/video_preview_page.dart';
 import 'package:keepbest/features/videos/video_tile.dart';
 import 'package:keepbest/features/videos/videos_controller.dart';
@@ -20,11 +24,15 @@ class VideosPage extends StatefulWidget {
     required this.library,
     required this.cache,
     required this.keptStore,
+    this.pcServices,
   });
 
   final VideoLibrary library;
   final VideoCache cache;
   final KeptVideoStore keptStore;
+
+  /// `null` thì không có nút chuyển sang PC.
+  final PcServices? pcServices;
 
   @override
   State<VideosPage> createState() => _VideosPageState();
@@ -121,7 +129,44 @@ class _VideosPageState extends State<VideosPage> {
     if (!mounted) return;
     if (!confirmed) return _showMessage(Strings.videosDeleteCancelled);
     final outcome = await _controller.deleteSelected();
+    if (mounted) _showOutcome(outcome);
+  }
+
+  Future<PcShare?> _openPcSettings(PcServices services) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<PcShare>(
+          builder: (context) => PcSettingsPage(services: services),
+        ),
+      );
+
+  /// Chép các clip đang chọn sang PC. Chỉ khi người dùng bấm xóa ở màn hình kết
+  /// quả thì mới xóa những clip đã kiểm tra khớp, và hệ thống vẫn hỏi lại.
+  Future<void> _sendToPc(PcServices services) async {
+    if (!await widget.library.supportsTrash()) {
+      if (mounted) _showMessage(Strings.pcUnsupported);
+      return;
+    }
+    var share = await services.store.load();
     if (!mounted) return;
+    share ??= await _openPcSettings(services);
+    if (share == null || !mounted) return;
+    final target = share;
+    final copiedIds = await Navigator.of(context).push(
+      MaterialPageRoute<Set<String>>(
+        builder: (context) => TransferPage(
+          services: services,
+          library: widget.library,
+          share: target,
+          videos: _controller.selectedVideos,
+        ),
+      ),
+    );
+    if (copiedIds == null || copiedIds.isEmpty || !mounted) return;
+    final outcome = await _controller.deleteCopied(copiedIds);
+    if (mounted) _showOutcome(outcome);
+  }
+
+  void _showOutcome(VideoDeleteOutcome outcome) {
     _showMessage(switch (outcome.result) {
       DeleteResult.done => Strings.videosDeleted(
         outcome.deleted.length,
@@ -148,6 +193,14 @@ class _VideosPageState extends State<VideosPage> {
           child: Scaffold(
             appBar: AppBar(
               title: const Text(Strings.videosTitle),
+              actions: [
+                if (widget.pcServices case final services?)
+                  IconButton(
+                    tooltip: Strings.pcSettingsTitle,
+                    onPressed: () => _openPcSettings(services),
+                    icon: const Icon(Icons.computer),
+                  ),
+              ],
               bottom: ready
                   ? const TabBar(
                       isScrollable: true,
@@ -396,6 +449,17 @@ class _VideosPageState extends State<VideosPage> {
                     ),
             ),
             const SizedBox(height: 8),
+            if (widget.pcServices case final services?) ...[
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: enabled ? () => _sendToPc(services) : null,
+                  icon: const Icon(Icons.drive_file_move_outline),
+                  label: const Text(Strings.sendToPc),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
             Row(
               children: [
                 Expanded(

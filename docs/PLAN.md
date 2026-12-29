@@ -13,7 +13,7 @@
 **Nguyên tắc cốt lõi**
 
 1. **Không bao giờ tự xóa.** Mọi thao tác xóa đều do người dùng duyệt và xác nhận.
-2. **Xử lý 100% trên máy.** Không upload ảnh lên server. Đây cũng là điểm mạnh để quảng bá.
+2. **Xử lý 100% trên máy.** Không upload ảnh lên server. Đây cũng là điểm mạnh để quảng bá. Ngoại lệ duy nhất: khi người dùng bấm “Chuyển sang PC”, clip được chép tới PC của chính họ trong mạng nhà.
 3. **An toàn trước, tiện sau.** Ảnh xóa đi vào thùng rác hệ thống (còn khôi phục được khoảng 30 ngày).
 
 ## 2. Nền tảng và công nghệ
@@ -49,6 +49,7 @@
 ### Bản 3 – Nén ảnh và video
 - [ ] Liệt kê video và ảnh nặng nhất. *(đã viết phần clip: mục “Clip” xếp theo dung lượng, xem trước, chọn xóa; chờ thử trên máy thật; chưa làm phần ảnh nặng nhất)*
 - [ ] Gợi ý clip nên xóa: trùng y hệt và quá ngắn (dưới 3 giây). *(đã viết code và test, chờ thử trên máy thật)*
+- [ ] Chuyển clip sang thư mục share trên PC, kiểm tra khớp rồi mới hỏi xóa (Android 11+). *(đã viết code và test, đã chép thử với máy chủ share Samba; chưa thử với Windows và điện thoại thật)*
 - [ ] Chọn mức nén, xem trước dung lượng sau nén.
 - [ ] Nén → lưu bản mới (giữ ngày chụp, vị trí) → xóa bản gốc sau khi người dùng xác nhận.
 
@@ -156,6 +157,18 @@ Chấm điểm mỗi ảnh trong nhóm, ưu tiên theo thứ tự:
   - Dung lượng và hash lưu ở bảng `video_analysis` trong `photo_analysis.db`; clip đã giữ lưu ở bảng `kept_videos` trong `resolved_groups.db`. Nâng cấp không làm mất dữ liệu ảnh.
   - Clip chỉ có trên đám mây: không đọc, không tải, ghi “chưa kiểm tra được”. Trên Android, clip chỉ nằm trên Google Photos không có trong thư viện của máy nên app không thấy.
   - Android 10: không so clip trùng, vì phải chép cả clip vào bộ nhớ app mới đọc được.
+- Chuyển clip sang PC (12/2026):
+  - Kết nối thẳng tới thư mục share của Windows (SMB) bằng `dart_smb2`, có ký dữ liệu (`signing`). Thư viện này còn mới và ít người dùng nên **cố định đúng phiên bản**; muốn nâng thì chạy lại `test/data/smb_pc_transfer_test.dart` với một máy chủ share thật (cách chạy ghi ở đầu file).
+  - Quyền `INTERNET` chỉ dùng cho việc này, chỉ kết nối tới địa chỉ người dùng nhập. Không dùng cho việc khác nếu chưa hỏi.
+  - Thông tin PC và mật khẩu lưu bằng `flutter_secure_storage` (mã hóa, chỉ trên máy), và chỉ lưu khi đã thử ghi được.
+  - Thứ tự: chép → đọc lại từ PC và so từng byte → người dùng bấm xóa → hệ thống hỏi xác nhận. Chỉ clip đã khớp mới được đưa vào nút xóa. Clip vào thùng rác như bình thường.
+  - Nhận **tên máy** hoặc IP, vì IP của PC dùng Wi-Fi có thể đổi. App tự hỏi tên trong mạng nhà bằng mDNS, LLMNR và NetBIOS (`lib/data/pc_finder.dart`), không cần thêm thư viện, và bỏ mọi địa chỉ nằm ngoài mạng nhà. *(NetBIOS đã thử với Samba; chưa thử với Windows và điện thoại thật)*
+  - Có thể chọn thư mục con (ví dụ `Clip/android`), chưa có thì app tạo.
+  - Không ghi đè file trên PC: trùng tên mà khác nội dung thì thêm số, giống hệt thì coi như đã chép. File duy nhất app xóa trên PC là file do chính nó tạo: file thử, bản không khớp và bản chép dở (`.part-…`).
+  - Xin `ACCESS_MEDIA_LOCATION` lúc bấm chuyển, vì thiếu quyền này Android xóa vị trí quay trong bản chép. Bị từ chối thì vẫn chép nhưng cảnh báo trước khi xóa.
+  - Phải mở app và để màn hình sáng khi chép (app tự giữ sáng); chưa chạy nền.
+  - Khi nâng `targetSdk` lên 37 (Android 17) phải xin thêm quyền `ACCESS_LOCAL_NETWORK`.
+  - iOS chưa có nút này.
 - iOS (12/2026):
   - Yêu cầu iOS 15 trở lên. Mã app (bundle ID): `app.keepbest.cleaner`; Android vẫn là `com.example.keepbest`, cần đổi trước khi phát hành.
   - Xóa = chuyển vào album “Đã xóa gần đây”, iOS tự hỏi xác nhận. iOS không phân biệt “người dùng hủy” với “lỗi”, nên cả hai đều báo là đã hủy.
