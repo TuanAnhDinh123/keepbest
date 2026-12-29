@@ -10,10 +10,14 @@ class PhotoThumbnail extends StatefulWidget {
     super.key,
     required this.library,
     required this.photoId,
+    this.large = false,
   });
 
   final ThumbnailSource library;
   final String photoId;
+
+  /// Lấy bản nét hơn, cho ảnh hiện to.
+  final bool large;
 
   @override
   State<PhotoThumbnail> createState() => _PhotoThumbnailState();
@@ -22,6 +26,7 @@ class PhotoThumbnail extends StatefulWidget {
 class _PhotoThumbnailState extends State<PhotoThumbnail> {
   late final Future<Uint8List?> _thumbnail = widget.library.loadThumbnail(
     widget.photoId,
+    large: widget.large,
   );
 
   @override

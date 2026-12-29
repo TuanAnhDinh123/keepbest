@@ -71,7 +71,7 @@ Finder tile(int index) => find.byType(PhotoTile).at(index);
 /// Màn hình cỡ điện thoại, đủ cao để thấy trọn nhóm ảnh đầu tiên.
 void usePhoneScreen(WidgetTester tester) {
   tester.view
-    ..physicalSize = const Size(400, 900)
+    ..physicalSize = const Size(400, 1000)
     ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
 }
@@ -340,6 +340,58 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.byType(PhotoTile), findsNWidgets(3));
+  });
+
+  testWidgets('tấm nên giữ là ảnh lớn, chọn giữ hay xóa cũng không đổi chỗ', (
+    tester,
+  ) async {
+    usePhoneScreen(tester);
+    await tester.pumpWidget(
+      keepbestApp(FakePhotoLibrary(photos: threeSimilar())),
+    );
+    await scanLibrary(tester);
+    List<Rect> places() => [
+      for (var i = 0; i < 3; i++) tester.getRect(tile(i)),
+    ];
+    final before = places();
+    expect(before[0].width, greaterThan(before[1].width * 1.5));
+    expect(before[0].width / before[0].height, closeTo(2, 0.01));
+    expect(find.text(Strings.suggested), findsOneWidget);
+
+    await tester.tap(tile(0));
+    await tester.tap(tile(1));
+    await tester.pumpAndSettle();
+    expect(places(), before);
+  });
+
+  testWidgets('ảnh linh tinh: ảnh ngang và dọc giữ đúng tỉ lệ', (tester) async {
+    usePhoneScreen(tester);
+    final photos = [
+      for (final (i, (width, height)) in const [
+        (4000, 3000),
+        (3000, 4000),
+        (1080, 1920),
+        (3024, 4032),
+      ].indexed)
+        PhotoInfo(
+          id: 's$i',
+          takenAt: DateTime(2026, 1, 10 - i),
+          width: width,
+          height: height,
+          isScreenshot: true,
+        ),
+    ];
+    await tester.pumpWidget(keepbestApp(FakePhotoLibrary(photos: photos)));
+    await scanLibrary(tester);
+    await tester.tap(find.text(Strings.junkTitle));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Strings.screenshots));
+    await tester.pumpAndSettle();
+
+    for (final (i, photo) in photos.indexed) {
+      final size = tester.getSize(find.byType(SelectablePhotoTile).at(i));
+      expect(size.aspectRatio, closeTo(photo.width / photo.height, 0.01));
+    }
   });
 
   testWidgets(

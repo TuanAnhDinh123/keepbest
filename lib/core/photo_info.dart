@@ -1,4 +1,5 @@
 import 'package:keepbest/core/analysis/photo_analysis.dart';
+import 'package:keepbest/core/layout/photo_layout.dart';
 
 /// Tổng dung lượng, tính bằng byte.
 int totalBytes(Iterable<PhotoInfo> photos) =>
@@ -21,6 +22,8 @@ class PhotoInfo {
 
   final String id;
   final DateTime takenAt;
+
+  /// Kích thước đã xoay đúng chiều như khi xem ảnh.
   final int width;
   final int height;
 
@@ -41,6 +44,9 @@ class PhotoInfo {
   final PhotoAnalysis? analysis;
 
   int get resolution => width * height;
+
+  /// Tỉ lệ rộng / cao của ô ảnh khi hiển thị.
+  double get ratio => tileRatio(width, height);
 
   PhotoInfo withScanResult({
     required PhotoAnalysis? analysis,

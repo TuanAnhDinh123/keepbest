@@ -187,7 +187,8 @@ class DeviceVideoLibrary implements VideoLibrary {
   void releasePlayable(String id) => _copies.release(id);
 
   @override
-  Future<Uint8List?> loadThumbnail(String id) => _photos.loadThumbnail(id);
+  Future<Uint8List?> loadThumbnail(String id, {bool large = false}) =>
+      _photos.loadThumbnail(id, large: large);
 
   @override
   Future<bool> supportsTrash() => _photos.supportsTrash();

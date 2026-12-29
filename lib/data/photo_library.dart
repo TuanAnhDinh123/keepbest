@@ -12,8 +12,8 @@ enum PhotoAccess { denied, limited, full }
 
 /// Nơi lấy thumbnail để hiển thị, dùng chung cho ảnh và clip.
 abstract interface class ThumbnailSource {
-  /// Thumbnail dạng JPEG.
-  Future<Uint8List?> loadThumbnail(String id);
+  /// Thumbnail dạng JPEG. [large] là bản nét hơn, cho ảnh hiện to trong nhóm.
+  Future<Uint8List?> loadThumbnail(String id, {bool large = false});
 }
 
 /// Xin quyền xem ảnh và clip trong cùng một lần hỏi, rồi trả về quyền của riêng
@@ -72,6 +72,7 @@ abstract interface class PhotoLibrary implements ThumbnailSource {
 class DevicePhotoLibrary implements PhotoLibrary {
   static const _analysisThumbnailSize = ThumbnailSize.square(256);
   static const _displayThumbnailSize = ThumbnailSize.square(300);
+  static const _largeThumbnailSize = ThumbnailSize.square(720);
   static const _android11 = 30;
 
   /// Cờ ảnh chụp màn hình của iOS (PHAssetMediaSubtype.photoScreenshot).
@@ -122,8 +123,10 @@ class DevicePhotoLibrary implements PhotoLibrary {
         PhotoInfo(
           id: asset.id,
           takenAt: asset.createDateTime,
-          width: asset.width,
-          height: asset.height,
+          // Ảnh chụp dọc trên Android thường lưu nằm ngang kèm góc xoay, nên
+          // phải lấy kích thước đã xoay đúng chiều.
+          width: asset.orientatedWidth,
+          height: asset.orientatedHeight,
           modifiedAt: asset.modifiedDateSecond ?? 0,
           isFavorite: asset.isFavorite,
           isScreenshot:
@@ -162,9 +165,11 @@ class DevicePhotoLibrary implements PhotoLibrary {
   }
 
   @override
-  Future<Uint8List?> loadThumbnail(String id) =>
-      _imageWithId(id)
-          .thumbnailDataWithSize(_displayThumbnailSize, quality: 85);
+  Future<Uint8List?> loadThumbnail(String id, {bool large = false}) =>
+      _imageWithId(id).thumbnailDataWithSize(
+        large ? _largeThumbnailSize : _displayThumbnailSize,
+        quality: 85,
+      );
 
   @override
   Future<Uint8List?> loadFullImage(String id) async {

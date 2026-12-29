@@ -72,7 +72,8 @@ class FakeVideoLibrary implements VideoLibrary {
   void releasePlayable(String id) {}
 
   @override
-  Future<Uint8List?> loadThumbnail(String id) async => null;
+  Future<Uint8List?> loadThumbnail(String id, {bool large = false}) async =>
+      null;
 
   @override
   Future<bool> supportsTrash() async => hasTrash;
