@@ -174,4 +174,19 @@ void main() {
     expect(transfer.sent, hasLength(1));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('đổi mỗi địa chỉ PC, các ô khác đã điền sẵn', (tester) async {
+    transfer.errors = {'/a.mp4': TransferError.nameNotFound};
+    await sendFirst(tester, 1);
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.pcNameNotFound), findsOneWidget);
+    transfer.errors = {};
+    await tester.tap(find.text(Strings.editPcSettings));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'DESKTOP-ABC');
+    await tester.tap(find.text(Strings.pcCheckAndSave));
+    await tester.pumpAndSettle();
+    expect(store.saved?.toJson(), {..._share.toJson(), 'host': 'DESKTOP-ABC'});
+    expect(find.text(Strings.deleteCopied(1)), findsOneWidget);
+  });
 }

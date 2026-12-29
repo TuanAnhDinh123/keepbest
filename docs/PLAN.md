@@ -162,6 +162,7 @@ Chấm điểm mỗi ảnh trong nhóm, ưu tiên theo thứ tự:
   - Quyền `INTERNET` chỉ dùng cho việc này, chỉ kết nối tới địa chỉ người dùng nhập. Không dùng cho việc khác nếu chưa hỏi.
   - Thông tin PC và mật khẩu lưu bằng `flutter_secure_storage` (mã hóa, chỉ trên máy), và chỉ lưu khi đã thử ghi được.
   - Thứ tự: chép → đọc lại từ PC và so từng byte → người dùng bấm xóa → hệ thống hỏi xác nhận. Chỉ clip đã khớp mới được đưa vào nút xóa. Clip vào thùng rác như bình thường.
+  - Nhận **tên máy** hoặc IP, vì IP của PC dùng Wi-Fi có thể đổi. App tự hỏi tên trong mạng nhà bằng mDNS, LLMNR và NetBIOS (`lib/data/pc_finder.dart`), không cần thêm thư viện, và bỏ mọi địa chỉ nằm ngoài mạng nhà. *(NetBIOS đã thử với Samba; chưa thử với Windows và điện thoại thật)*
   - Có thể chọn thư mục con (ví dụ `Clip/android`), chưa có thì app tạo.
   - Không ghi đè file trên PC: trùng tên mà khác nội dung thì thêm số, giống hệt thì coi như đã chép. File duy nhất app xóa trên PC là file do chính nó tạo: file thử, bản không khớp và bản chép dở (`.part-…`).
   - Xin `ACCESS_MEDIA_LOCATION` lúc bấm chuyển, vì thiếu quyền này Android xóa vị trí quay trong bản chép. Bị từ chối thì vẫn chép nhưng cảnh báo trước khi xóa.

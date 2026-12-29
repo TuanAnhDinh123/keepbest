@@ -12,6 +12,7 @@ typedef PcServices = ({
 
 String transferErrorText(TransferError error) => switch (error) {
   TransferError.unreachable => Strings.pcUnreachable,
+  TransferError.nameNotFound => Strings.pcNameNotFound,
   TransferError.wrongPassword => Strings.pcWrongPassword,
   TransferError.shareNotFound => Strings.pcShareNotFound,
   TransferError.noPermission => Strings.pcNoPermission,

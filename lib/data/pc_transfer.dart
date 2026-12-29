@@ -6,9 +6,13 @@ import 'dart:typed_data';
 
 import 'package:dart_smb2/dart_smb2.dart';
 import 'package:keepbest/core/transfer/pc_share.dart';
+import 'package:keepbest/data/pc_finder.dart';
 
 enum TransferError {
   unreachable,
+
+  /// Không tìm thấy máy nào có tên này trong mạng.
+  nameNotFound,
   wrongPassword,
   shareNotFound,
   noPermission,
@@ -143,18 +147,29 @@ class SmbPcTransfer implements PcTransfer {
   }
 }
 
-Future<Smb2Pool> _connect(PcShare share, [Smb2CancelToken? token]) =>
-    Smb2Pool.connect(
-      host: share.host,
-      share: share.share,
-      user: share.user,
-      password: share.password,
-      workers: 2,
-      connectTimeout: const Duration(seconds: 10),
-      // Để không ai trong mạng sửa được dữ liệu trên đường đi.
-      signing: true,
-      cancelToken: token,
-    );
+Future<Smb2Pool> _connect(PcShare share, [Smb2CancelToken? token]) async {
+  // Tách cổng nếu có. Địa chỉ IPv6 có nhiều dấu hai chấm nên để nguyên.
+  final (name, port) = switch (share.host.split(':')) {
+    [final name, final port] => (name, ':$port'),
+    _ => (share.host, ''),
+  };
+  final address = await findPc(name);
+  token?.throwIfCancelled();
+  if (address == null) {
+    throw TransferException(TransferError.nameNotFound, name);
+  }
+  return Smb2Pool.connect(
+    host: '$address$port',
+    share: share.share,
+    user: share.user,
+    password: share.password,
+    workers: 2,
+    connectTimeout: const Duration(seconds: 10),
+    // Để không ai trong mạng sửa được dữ liệu trên đường đi.
+    signing: true,
+    cancelToken: token,
+  );
+}
 
 Future<void> _sendInIsolate((SendPort, PcShare, List<String>) request) async {
   final (port, share, paths) = request;

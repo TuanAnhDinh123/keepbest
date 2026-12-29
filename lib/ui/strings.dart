@@ -230,8 +230,8 @@ abstract final class Strings {
       'Điện thoại và PC phải cùng mạng Wi-Fi. App chỉ gửi clip tới địa chỉ bạn '
       'nhập ở đây, không gửi lên Internet. Mật khẩu được mã hóa và chỉ lưu trên '
       'máy này.';
-  static const pcHost = 'Địa chỉ PC';
-  static const pcHostHint = 'Ví dụ 192.168.1.10';
+  static const pcHost = 'Tên PC hoặc địa chỉ IP';
+  static const pcHostHint = 'Ví dụ DESKTOP-ABC';
   static const pcShare = 'Tên thư mục share';
   static const pcShareHint = 'Ví dụ Clip';
   static const pcFolder = 'Thư mục con (có thể bỏ trống)';
@@ -271,8 +271,11 @@ abstract final class Strings {
   static const editPcSettings = 'Sửa thông tin kết nối';
 
   static const pcUnreachable =
-      'Không kết nối được PC. Kiểm tra PC đang bật, cùng mạng Wi-Fi và địa chỉ '
-      'IP không đổi.';
+      'Không kết nối được PC. Kiểm tra PC đang bật, cùng mạng Wi-Fi. Nếu bạn '
+      'nhập địa chỉ IP thì xem IP của PC có đổi không.';
+  static const pcNameNotFound =
+      'Không tìm thấy PC theo tên này. Kiểm tra PC đang bật, cùng mạng Wi-Fi và '
+      'mạng trên PC đang đặt là Private. Vẫn không được thì nhập địa chỉ IP.';
   static const pcWrongPassword = 'Sai tài khoản hoặc mật khẩu.';
   static const pcShareNotFound =
       'Không thấy thư mục share. Kiểm tra lại tên thư mục.';

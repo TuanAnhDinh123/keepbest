@@ -8,7 +8,8 @@ class PcShare {
     this.folder = '',
   });
 
-  /// Địa chỉ IP hoặc tên máy, có thể kèm cổng: `192.168.1.10:445`.
+  /// Tên máy hoặc địa chỉ IP, có thể kèm cổng: `DESKTOP-ABC`,
+  /// `192.168.1.10:445`.
   final String host;
   final String share;
   final String user;
