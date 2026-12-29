@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:keepbest/core/grouping/duplicate_selection.dart';
+import 'package:keepbest/core/layout/photo_layout.dart';
 import 'package:keepbest/core/photo_info.dart';
 import 'package:keepbest/data/photo_library.dart';
 import 'package:keepbest/features/duplicates/duplicates_controller.dart';
@@ -26,6 +29,8 @@ class DuplicateGroupCard extends StatelessWidget {
   final VoidCallback onKeepAll;
   final VoidCallback onDelete;
 
+  static const _gap = 6.0;
+
   @override
   Widget build(BuildContext context) {
     return Card(
@@ -35,28 +40,7 @@ class DuplicateGroupCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            GridView.count(
-              crossAxisCount: group.photos.length == 2 ? 2 : 3,
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              shrinkWrap: true,
-              padding: EdgeInsets.zero,
-              physics: const NeverScrollableScrollPhysics(),
-              children: [
-                for (final (index, photo) in group.photos.indexed)
-                  PhotoTile(
-                    key: ValueKey(photo.id),
-                    library: library,
-                    photo: photo,
-                    isSelected: controller.isSelected(group, photo),
-                    isSuggested: photo.id == group.suggested.id,
-                    isNew: controller.isNew(group, photo),
-                    wasKept: controller.wasKept(photo),
-                    onOpen: () => onOpen(index),
-                    onToggle: () => controller.toggle(group, photo),
-                  ),
-              ],
-            ),
+            _buildPhotos(context),
             if (controller.isAllSelected(group))
               const Padding(
                 padding: EdgeInsets.fromLTRB(4, 10, 4, 0),
@@ -73,6 +57,53 @@ class DuplicateGroupCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  /// Tấm nên giữ là ảnh lớn. Bố cục không đổi khi người dùng chọn giữ hay xóa,
+  /// để ảnh không nhảy chỗ lúc đang chạm.
+  Widget _buildPhotos(BuildContext context) {
+    final photos = group.photos;
+    final hero = photos.indexWhere((photo) => photo.id == group.suggested.id);
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final layout = layoutGroup(
+          [for (final photo in photos) photo.ratio],
+          hero: hero,
+          width: width,
+          gap: _gap,
+          // Cả nhóm phải nhìn được trên một màn hình, kể cả khi xoay ngang máy.
+          maxHeight: math.min(width * 1.35, screenHeight * 0.7),
+        );
+        return SizedBox(
+          height: layout.height,
+          child: Stack(
+            children: [
+              for (final (index, photo) in photos.indexed)
+                Positioned(
+                  key: ValueKey(photo.id),
+                  left: layout.boxes[index].left,
+                  top: layout.boxes[index].top,
+                  width: layout.boxes[index].width,
+                  height: layout.boxes[index].height,
+                  child: PhotoTile(
+                    library: library,
+                    photo: photo,
+                    isLarge: index == hero,
+                    isSelected: controller.isSelected(group, photo),
+                    isSuggested: index == hero,
+                    isNew: controller.isNew(group, photo),
+                    wasKept: controller.wasKept(photo),
+                    onOpen: () => onOpen(index),
+                    onToggle: () => controller.toggle(group, photo),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 

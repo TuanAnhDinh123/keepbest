@@ -80,7 +80,8 @@ class FakePhotoLibrary implements PhotoLibrary {
   }
 
   @override
-  Future<Uint8List?> loadThumbnail(String id) async => null;
+  Future<Uint8List?> loadThumbnail(String id, {bool large = false}) async =>
+      null;
 
   @override
   Future<Uint8List?> loadFullImage(String id) async => null;

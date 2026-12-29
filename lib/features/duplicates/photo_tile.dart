@@ -20,10 +20,14 @@ class PhotoTile extends StatelessWidget {
     required this.wasKept,
     required this.onOpen,
     required this.onToggle,
+    this.isLarge = false,
   });
 
   final PhotoLibrary library;
   final PhotoInfo photo;
+
+  /// Ô ảnh to trong nhóm: dùng thumbnail nét hơn và ghi rõ chữ “Nên giữ”.
+  final bool isLarge;
 
   /// Đang được chọn để xóa.
   final bool isSelected;
@@ -50,12 +54,18 @@ class PhotoTile extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            PhotoThumbnail(library: library, photoId: photo.id),
+            PhotoThumbnail(
+              // Ảnh nhỏ được đưa lên làm ảnh lớn thì phải tải lại bản nét hơn.
+              key: ValueKey(isLarge),
+              library: library,
+              photoId: photo.id,
+              large: isLarge,
+            ),
             AnimatedContainer(
               duration: const Duration(milliseconds: 150),
               decoration: BoxDecoration(
                 color: isSelected
-                    ? AppColors.background.withValues(alpha: 0.6)
+                    ? AppColors.background.withValues(alpha: 0.5)
                     : Colors.transparent,
                 borderRadius: _radius,
                 border: isSelected
@@ -77,31 +87,43 @@ class PhotoTile extends StatelessWidget {
                   isSelected
                       ? const PhotoBadge.delete()
                       : const PhotoBadge.keep(),
-                  const Spacer(),
-                  if (photo.isFavorite)
-                    const _Hint(
-                      Icons.favorite,
-                      AppColors.favorite,
-                      Strings.favorite,
+                  // Ô hẹp hoặc chữ to theo cài đặt máy thì thu lại cho vừa.
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Row(
+                        children: [
+                          if (photo.isFavorite)
+                            const _Hint(
+                              Icons.favorite,
+                              AppColors.favorite,
+                              Strings.favorite,
+                            ),
+                          if (isNew)
+                            const _Hint(
+                              Icons.fiber_new,
+                              AppColors.newPhoto,
+                              Strings.newPhoto,
+                            ),
+                          if (wasKept)
+                            const _Hint(
+                              Icons.bookmark,
+                              Colors.white,
+                              Strings.keptBefore,
+                            ),
+                          if (isSuggested)
+                            isLarge
+                                ? const _SuggestedLabel()
+                                : const _Hint(
+                                    Icons.auto_awesome,
+                                    Colors.white,
+                                    Strings.suggested,
+                                  ),
+                        ],
+                      ),
                     ),
-                  if (isNew)
-                    const _Hint(
-                      Icons.fiber_new,
-                      AppColors.newPhoto,
-                      Strings.newPhoto,
-                    ),
-                  if (wasKept)
-                    const _Hint(
-                      Icons.bookmark,
-                      Colors.white,
-                      Strings.keptBefore,
-                    ),
-                  if (isSuggested)
-                    const _Hint(
-                      Icons.auto_awesome,
-                      Colors.white,
-                      Strings.suggested,
-                    ),
+                  ),
                 ],
               ),
             ),
@@ -183,6 +205,33 @@ class _Hint extends StatelessWidget {
         color: color,
         semanticLabel: label,
         shadows: const [Shadow(blurRadius: 6)],
+      ),
+    );
+  }
+}
+
+/// Nhãn “Nên giữ” trên ảnh lớn của nhóm.
+class _SuggestedLabel extends StatelessWidget {
+  const _SuggestedLabel();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(left: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: ShapeDecoration(
+        color: AppColors.background.withValues(alpha: 0.82),
+        shape: const StadiumBorder(),
+      ),
+      child: const Row(
+        children: [
+          Icon(Icons.auto_awesome, size: 13, color: Colors.white),
+          SizedBox(width: 5),
+          Text(
+            Strings.suggested,
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+          ),
+        ],
       ),
     );
   }

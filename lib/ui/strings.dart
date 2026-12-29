@@ -47,7 +47,7 @@ abstract final class Strings {
   static const noGroupsLeft = 'Xong rồi! Không còn nhóm nào cần duyệt.';
   static const keep = 'Giữ';
   static const delete = 'Xóa';
-  static const suggested = 'Đề xuất';
+  static const suggested = 'Nên giữ';
   static const newPhoto = 'Mới';
   static const keptBefore = 'Đã chọn giữ';
   static const viewLarge = 'Xem lớn';

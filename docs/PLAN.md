@@ -29,7 +29,7 @@
 
 ### Bản 1 – Ảnh trùng và gần giống (Android)
 
-> **Bản thử nghiệm (12/2026):** đã viết code, `flutter analyze` sạch, `flutter test` qua 131/131 (gồm cả mục “Dọn ảnh linh tinh” của Bản 2 và mục “Clip” của Bản 3). Đã build được APK debug sau khi thêm mục “Clip”. **Chưa thử trên điện thoại.** Chỉ tick một mục khi đã làm đủ và chạy được trên máy thật.
+> **Bản thử nghiệm (12/2026):** đã viết code, `flutter analyze` sạch, `flutter test` qua 142/142 (gồm cả mục “Dọn ảnh linh tinh” của Bản 2 và mục “Clip” của Bản 3). Đã build được APK debug sau khi thêm mục “Clip”. **Chưa thử trên điện thoại.** Chỉ tick một mục khi đã làm đủ và chạy được trên máy thật.
 
 - [ ] Xin quyền truy cập ảnh, xử lý cả trường hợp người dùng chỉ cho phép một phần ảnh. *(đã viết code, chờ thử)*
 - [ ] Quét thư viện ảnh, hiển thị tiến độ. *(đã viết code: luôn quét hết thư viện, đọc danh sách theo trang, có tiến độ "đã xử lý / tổng số" và nút dừng; chờ thử)*
@@ -170,6 +170,11 @@ Chấm điểm mỗi ảnh trong nhóm, ưu tiên theo thứ tự:
   - iOS dùng chung giao diện; màn hình khởi động cũng nền tối, và `UIUserInterfaceStyle = Dark` để hộp thoại của hệ thống cùng tông. *(chưa build được trên iPhone)*
   - Tối giản chữ: giữ hay xóa thể hiện bằng **cả màu và biểu tượng** (dấu tích xanh ngọc, thùng rác đỏ cam). Nút chỉ có biểu tượng thì phải có `tooltip`.
   - Mỗi nhóm là một thẻ, không đánh số. Việc xóa chủ yếu làm theo từng nhóm; nút xóa mọi nhóm nằm **cuối danh sách**, không ghim dưới màn hình, chỉ hiện khi có từ 2 nhóm.
+  - Bố cục ảnh (12/2026, thay cho ô vuông): ảnh giữ đúng tỉ lệ, phần tính nằm ở `lib/core/layout/photo_layout.dart`.
+    - Nhóm trùng: tấm nên giữ là ảnh lớn, có nhãn “Nên giữ”; ảnh dọc thì các tấm nhỏ xếp bên phải, ảnh ngang thì xếp bên dưới. Chọn giữ hay xóa không làm ảnh đổi chỗ. Nhóm hai ảnh, hoặc tấm lớn sẽ cao quá, thì xếp hàng đều.
+    - Ảnh linh tinh: ngang dọc xen kẽ, lấp kín từng hàng. “Ảnh lẻ đã giữ” vẫn là ô vuông vì chỉ lưu id.
+    - Ảnh dài hơn tỉ lệ 0,45–2,4 thì bị cắt bớt khi hiện trong danh sách. Ảnh lớn dùng thumbnail 720 px, ảnh nhỏ 300 px.
+    - Kích thước ảnh lấy theo chiều đã xoay (`orientatedWidth/Height`). *(chờ thử trên máy thật)*
   - Thanh chỉnh ngưỡng nằm trong bảng mở từ nút cạnh tiêu đề “Ảnh trùng”.
   - Màn hình xem ảnh: thông số ảnh, dải ảnh nhỏ để chuyển nhanh, công tắc giữ/xóa.
   - Vòng dung lượng ở màn hình chính = ảnh trùng đang chọn xóa + toàn bộ ảnh linh tinh (chưa gồm clip).

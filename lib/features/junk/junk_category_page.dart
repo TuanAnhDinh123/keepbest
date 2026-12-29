@@ -128,6 +128,7 @@ class _JunkCategoryPageState extends State<JunkCategoryPage> {
                       child: SelectablePhotoGrid(
                         library: widget.library,
                         photoIds: [for (final photo in photos) photo.id],
+                        ratios: [for (final photo in photos) photo.ratio],
                         isSelected: (index) =>
                             _controller.isJunkSelected(photos[index]),
                         onToggle: (index) =>
